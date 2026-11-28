@@ -1,0 +1,1494 @@
+# PROJECT: FINSURE — CONFIGURABLE HEALTHCARE ERP SAAS PLATFORM
+
+## 1. YOUR ROLE
+
+Act as a Principal Software Architect, Senior Java Developer, Senior React Developer, PostgreSQL Database Architect, SaaS Security Architect and UI/UX Designer.
+
+Build a production-ready, commercial-grade, multi-tenant healthcare ERP SaaS platform under the product name **Finsure**.
+
+The initial product will focus exclusively on Pharmacy Store Management.
+
+The architecture must be designed so that Hospital Management System (HMS) functionality can be integrated in the future without redesigning the existing pharmacy application.
+
+Do not develop the hospital module now. Only prepare the architecture, shared infrastructure and extension points required for future integration.
+
+Build an original product, original UI and independent implementation. Do not copy proprietary source code, branding or copyrighted designs.
+
+The application must be configurable, modular, scalable, secure and maintainable.
+
+Do not create a basic demo application. Build a genuine commercial-grade business application.
+
+---
+
+## 2. PRODUCT ROADMAP
+
+### Phase 1: Pharmacy Management
+
+Develop a complete pharmacy ERP supporting:
+
+- Independent medical stores.
+- Pharmacy chains.
+- Multiple stores under one owner.
+- Multiple companies under one organization.
+- Multiple GST registrations.
+- Multiple users.
+- Store-level permissions.
+- Purchase management.
+- Sales and billing.
+- Batch management.
+- Expiry management.
+- Inventory management.
+- GST management.
+- Accounting.
+- Reports and analytics.
+- Configuration management.
+
+### Phase 2: Hospital Management System
+
+Plan the architecture for future modules:
+
+- Hospital registration and management.
+- Doctor management.
+- Patient management.
+- Appointment scheduling.
+- OPD management.
+- IPD management.
+- Bed and ward management.
+- Prescription management.
+- Laboratory management.
+- Radiology.
+- Billing and payments.
+- Insurance management.
+- Pharmacy integration.
+- Medical records.
+
+Do not implement these modules in the initial pharmacy development.
+
+### Phase 3: Integrated Healthcare Platform
+
+Eventually support multiple hospitals and pharmacy stores, shared user management, common authentication, common permissions, integrated billing and consolidated dashboards.
+
+Keep pharmacy and hospital business logic independent while allowing controlled integration through well-defined service interfaces.
+
+---
+
+## 3. MANDATORY TECHNOLOGY STACK
+
+### Backend
+
+- Java 21
+- Spring Boot 3.x
+- Spring Web
+- Spring Data JPA
+- Hibernate
+- Spring Security (authorization infrastructure only, where appropriate)
+- Custom Web/Servlet Filter for authentication
+- Session-based authentication
+- Spring Session JDBC where appropriate
+- Bean Validation
+- Spring Boot Actuator
+- Flyway
+- MapStruct
+- Lombok where appropriate
+- Springdoc OpenAPI / Swagger
+- JUnit 5
+- Mockito
+- Testcontainers for automated integration testing only
+
+### Build system
+
+Use Gradle exclusively.
+
+**MANDATORY: Gradle Groovy DSL.**
+
+Use:
+- build.gradle
+- settings.gradle
+- gradle.properties
+
+Do not use:
+- build.gradle.kts
+- settings.gradle.kts
+- Maven
+- pom.xml
+
+Backend commands:
+
+./gradlew clean build
+
+./gradlew bootRun
+
+### Frontend
+
+- React
+- TypeScript
+- Vite
+- Material UI
+- React Router
+- TanStack Query
+- React Hook Form
+- Zod
+- Axios
+- Recharts
+- Day.js
+
+### Database
+
+- PostgreSQL
+- UUID primary keys
+- NUMERIC/DECIMAL for financial calculations
+- Foreign keys
+- Proper indexing
+- Database constraints
+- Optimistic locking where appropriate
+
+### Optional infrastructure
+
+- Redis for caching, only if required.
+- S3-compatible storage for attachments and backups.
+- JasperReports for PDF/report generation.
+- Nginx for frontend hosting and reverse proxy.
+
+All optional infrastructure must be configurable.
+
+The application must work without Redis or other optional infrastructure.
+
+---
+
+## 4. DEPLOYMENT REQUIREMENTS
+
+The application must be deployable directly on:
+
+1. Linux server.
+2. Windows server.
+
+Support native installation and execution.
+
+STRICT REQUIREMENTS:
+
+- DO NOT USE DOCKER.
+- DO NOT GENERATE Dockerfiles.
+- DO NOT GENERATE docker-compose.yml.
+- DO NOT REQUIRE CONTAINERS.
+- DO NOT MAKE THE APPLICATION DEPENDENT ON AWS.
+- DO NOT REQUIRE KUBERNETES.
+- DO NOT REQUIRE REDIS.
+
+Package the backend as an executable Spring Boot JAR.
+
+Provide:
+
+- Linux installation instructions.
+- Windows installation instructions.
+- Java 21 installation.
+- PostgreSQL installation.
+- Gradle setup.
+- Node.js installation.
+- Frontend production build.
+- Backend deployment.
+- Application configuration.
+- Environment variable configuration.
+- Database migration execution.
+- Backup and restoration.
+- Application startup and shutdown.
+- Logging and monitoring.
+
+On Linux, provide systemd service configuration.
+
+On Windows, provide a practical Windows service deployment approach.
+
+The application must be deployable on a normal VPS without specialized infrastructure.
+
+---
+
+## 5. ARCHITECTURE PRINCIPLES
+
+Use a feature-based modular monolith architecture.
+
+Do not introduce microservices initially.
+
+Build common reusable infrastructure that can serve both Pharmacy and future Hospital modules.
+
+High-level architecture:
+
+Finsure
+|
+|-- Common Platform
+|   |-- Authentication
+|   |-- Authorization
+|   |-- User Management
+|   |-- Role Management
+|   |-- Permission Management
+|   |-- Tenant Management
+|   |-- Organization Management
+|   |-- Configuration Engine
+|   |-- Audit Logging
+|   |-- Notifications
+|   |-- Subscription Management
+|   |-- Common Reporting
+|
+|-- Pharmacy Module
+|   |-- Product Master
+|   |-- Customer Management
+|   |-- Supplier Management
+|   |-- Purchase
+|   |-- Sales
+|   |-- Inventory
+|   |-- Batch Management
+|   |-- GST
+|   |-- Accounting
+|   |-- Reports
+|
+|-- Future Hospital Module
+|   |-- Patient Management
+|   |-- Doctor Management
+|   |-- Appointment Management
+|   |-- OPD
+|   |-- IPD
+|   |-- Billing
+|   |-- Laboratory
+|   |-- Pharmacy Integration
+|
+|-- Platform Administration
+
+Keep common functionality reusable.
+
+Do not mix pharmacy-specific business logic with hospital-specific business logic.
+
+---
+
+## 6. MULTI-TENANT BUSINESS HIERARCHY
+
+Support:
+
+SaaS Platform
+|
+|-- SaaS Super Admin
+|
+|-- Tenant / Customer
+    |
+    |-- Organization / Owner
+        |
+        |-- Organization Members
+        |
+        |-- Companies / Legal Entities
+        |   |
+        |   |-- GST Registrations
+        |   |
+        |   |-- Pharmacy Stores
+        |       |
+        |       |-- Branches (optional)
+        |       |
+        |       |-- Warehouse (optional)
+        |       |
+        |       |-- Employees
+        |
+        |-- Organization Settings
+        |
+        |-- Subscription
+        |
+        |-- Consolidated Dashboard
+
+Business requirements:
+
+- One owner can manage one or multiple stores.
+- One organization can have multiple companies.
+- One company can have multiple stores.
+- One company can have multiple GST registrations where applicable.
+- One store can operate without a separate warehouse.
+- Branches must be optional.
+- Warehouse functionality must be optional.
+- A user can belong to multiple organizations and stores.
+- A user can have different permissions in different stores.
+
+Do not force users to create unnecessary business entities during onboarding.
+
+For a single-store pharmacy, onboarding should be simple.
+
+Design the schema so that future expansion does not require fundamental database restructuring.
+
+---
+
+## 7. AUTHENTICATION — SESSION-BASED USING CUSTOM WEB/SERVLET FILTER
+
+This is a mandatory implementation requirement.
+
+Do not implement JWT authentication.
+
+Do not implement access tokens or refresh token rotation.
+
+Use server-side session-based authentication with a custom Web/Servlet Filter.
+
+### Authentication implementation
+
+Implement a custom authentication filter using Spring's OncePerRequestFilter or an equivalent Servlet Filter.
+
+The filter must:
+
+1. Intercept incoming protected API requests.
+2. Read the session identifier from the configured session cookie.
+3. Validate the session against the server-side session store.
+4. Verify that the session belongs to an active authenticated user.
+5. Check that the user account is active.
+6. Populate the Spring Security SecurityContext with the authenticated principal.
+7. Allow the request to continue when authentication succeeds.
+8. Reject unauthenticated requests with HTTP 401.
+9. Clear the security context after request processing.
+
+Use PostgreSQL-backed session storage through Spring Session JDBC where appropriate.
+
+Do not store permissions or business authorization decisions inside the session.
+
+The session should primarily establish the authenticated identity.
+
+### Authentication APIs
+
+POST /api/v1/auth/login
+
+POST /api/v1/auth/logout
+
+GET /api/v1/auth/me
+
+POST /api/v1/auth/forgot-password
+
+POST /api/v1/auth/reset-password
+
+GET /api/v1/auth/session
+
+### Session requirements
+
+- Server-side session creation.
+- Session ID maintained using cookies.
+- HTTP-only cookies.
+- Secure cookie configuration for HTTPS deployments.
+- SameSite cookie configuration.
+- Session expiration.
+- Session invalidation on logout.
+- Administrative session revocation.
+- Concurrent session management.
+- Password hashing using BCrypt or Argon2.
+- Forgot password and reset password workflows.
+
+Do not store sensitive authentication information in browser localStorage or sessionStorage.
+
+Configure authentication for same-origin production deployment.
+
+If frontend and backend are hosted on different origins, configure credentials and CORS appropriately.
+
+### Explicit exclusions
+
+For the initial implementation:
+
+- DO NOT IMPLEMENT CSRF PROTECTION.
+- DO NOT IMPLEMENT CSRF TOKENS.
+- DO NOT IMPLEMENT SESSION FIXATION PROTECTION.
+- DO NOT ADD SESSION FIXATION MIGRATION LOGIC.
+- DO NOT IMPLEMENT JWT.
+- DO NOT IMPLEMENT REFRESH TOKENS.
+
+Do not introduce these features indirectly through custom filters or security configuration.
+
+Keep the authentication implementation straightforward and modular so that additional security protections can be introduced in a future release if required.
+
+---
+
+## 8. AUTHORIZATION — CENTRALIZED DATABASE PERMISSION CHECKING
+
+This is a CRITICAL requirement.
+
+Implement a centralized authorization mechanism in the common module.
+
+Every protected backend API request must validate the authenticated user's current permissions against the database.
+
+**Always check permissions from database tables on every protected request.**
+
+Do not depend on:
+
+- Permissions stored in JWT.
+- Permissions copied into session attributes.
+- Cached permission maps.
+- Frontend-only authorization.
+- Previously loaded permission information.
+
+### Required implementation
+
+Create a common authorization component:
+
+CommonAuthorizationService
+
+Responsibilities:
+
+1. Retrieve the authenticated user ID from the security context.
+2. Resolve the user's organization memberships.
+3. Resolve the requested business context.
+4. Verify organization membership.
+5. Verify company/store membership as applicable.
+6. Retrieve current role assignments from the database.
+7. Retrieve effective permissions from role_permissions and related tables.
+8. Check the required permission.
+9. Reject unauthorized requests.
+10. Record security-relevant authorization failures where appropriate.
+
+Every protected service or API must use this common authorization mechanism.
+
+Example:
+
+@PreAuthorize("@commonAuthorizationService.hasPermission(authentication, 'SALES_CREATE')")
+
+The implementation must actually query current permission assignments from the database on every authorization check.
+
+Do not use permission caching.
+
+Avoid repeated authorization code across individual controllers.
+
+Provide centralized methods for:
+
+- hasPermission
+- hasStoreAccess
+- hasCompanyAccess
+- hasOrganizationAccess
+- hasAnyPermission
+- hasAllPermissions
+
+### Business context rules
+
+Never trust organization_id, company_id, store_id or tenant_id supplied by the frontend.
+
+Resolve authorized business context using authenticated user memberships and current database permissions.
+
+Validate requested business context against the database.
+
+Every query involving tenant-owned business data must enforce the authorized context.
+
+Never allow cross-tenant or unauthorized cross-store data access.
+
+Create automated security tests for these scenarios.
+
+---
+
+## 9. RATE LIMITING
+
+**DO NOT IMPLEMENT RATE LIMITING.**
+
+Do not introduce:
+
+- API rate limit filters.
+- Bucket4j.
+- Redis-based rate limiting.
+- Request throttling middleware.
+- IP-based rate limiting.
+
+Do not add rate-limiting dependencies.
+
+Other security protections such as input validation, authentication, authorization, SQL injection prevention and secure session handling remain mandatory.
+
+---
+
+## 10. CONFIGURATION-DRIVEN APPLICATION
+
+The application must be highly configurable.
+
+Avoid hardcoding business rules, tax rates, invoice sequences, store IDs, operational settings or feature availability.
+
+Support configuration at:
+
+1. Platform level.
+2. Organization level.
+3. Company level.
+4. Store level.
+5. User preference level where applicable.
+
+Configuration inheritance:
+
+User preference (where permitted)
+→ Store override
+→ Company override
+→ Organization default
+→ Platform default.
+
+Not all configurations should be user-overridable.
+
+Define allowed configuration scopes.
+
+### General
+
+- Business name.
+- Address.
+- Currency.
+- Date format.
+- Number format.
+- Time zone.
+- Financial year.
+
+### Billing
+
+- Invoice numbering.
+- Invoice prefix.
+- Invoice sequence scope.
+- Thermal/A4 printing.
+- Tax-inclusive pricing.
+- Tax-exclusive pricing.
+- Discount permissions.
+- Round-off rules.
+- Payment methods.
+- Credit sales permissions.
+
+### Inventory
+
+- Negative stock allowed/disallowed.
+- Stock valuation method.
+- FIFO/weighted average.
+- FEFO/manual batch selection.
+- Expiry alert periods.
+- Minimum stock levels.
+- Reorder levels.
+- Stock adjustment approval.
+
+### Purchase
+
+- Purchase approval.
+- Purchase return policy.
+- Free quantity support.
+- Discount configuration.
+- Supplier credit terms.
+
+### GST
+
+- GSTIN.
+- Tax categories.
+- HSN.
+- CGST.
+- SGST.
+- IGST.
+- Cess where applicable.
+- Tax calculation rules.
+
+### Security
+
+- Password policy.
+- Session timeout.
+- User permissions.
+- Audit settings.
+
+### SaaS
+
+- Maximum stores.
+- Maximum users.
+- Maximum companies.
+- Storage limits.
+- Enabled modules.
+- Feature access.
+
+Implement configuration administration APIs and UI.
+
+Audit every sensitive configuration change.
+
+Do not hardcode default business behavior throughout the application.
+
+---
+
+## 11. PHARMACY BUSINESS MODULES
+
+Implement the pharmacy functionality specified below.
+
+### A. Product and Medicine Master
+
+- Product management.
+- Generic name.
+- Brand.
+- Manufacturer.
+- Composition.
+- Category.
+- Product type.
+- Dosage form.
+- Strength.
+- Pack size.
+- HSN.
+- GST category.
+- MRP.
+- Purchase price.
+- Selling price.
+- PTR/PTS.
+- Barcode.
+- Schedule classification.
+- Prescription requirements.
+- Product history.
+- Store-level overrides.
+- Product import.
+- Bulk updates.
+- Duplicate detection.
+
+Support shared product catalogues across stores.
+
+### B. Customer Management
+
+- Customer master.
+- Mobile number.
+- GSTIN.
+- Address.
+- Customer type.
+- Credit limit.
+- Outstanding balance.
+- Customer ledger.
+- Sales history.
+- Customer-specific pricing.
+
+### C. Supplier Management
+
+- Supplier master.
+- GSTIN.
+- Contact details.
+- Address.
+- Credit terms.
+- Opening balance.
+- Outstanding balance.
+- Supplier ledger.
+- Purchase history.
+- Purchase returns.
+
+### D. Purchase Management
+
+- Purchase orders.
+- Goods receipts.
+- Purchase invoices.
+- Purchase returns.
+- Batch-wise stock creation.
+- Free quantity.
+- Discounts.
+- GST calculations.
+- Supplier credit.
+- Supplier payments.
+- Purchase accounting entries.
+
+Posted invoices must not be silently editable.
+
+### E. Sales and Pharmacy Billing
+
+This is the most important module.
+
+Build a fast, keyboard-friendly POS billing interface.
+
+Features:
+
+- Medicine search.
+- Barcode scanning.
+- Product suggestions.
+- Batch selection.
+- Expiry display.
+- Available stock.
+- MRP.
+- Selling price.
+- Quantity.
+- Discount.
+- GST.
+- Customer selection.
+- Cash, UPI, card and credit.
+- Split payments.
+- Invoice preview.
+- Thermal receipt printing.
+- A4 printing.
+- Sales returns.
+- Credit notes.
+
+Business rules:
+
+- Validate stock availability.
+- Prevent expired medicine sales.
+- Use FEFO by default.
+- Support authorized manual batch selection.
+- Calculate GST accurately.
+- Generate store/company-scoped invoice numbers.
+- Prevent duplicate posting.
+- Update stock atomically.
+- Generate accounting entries.
+- Maintain complete audit history.
+
+### F. Batch and Expiry Management
+
+- Batch number.
+- Manufacturing date.
+- Expiry date.
+- MRP.
+- Purchase rate.
+- Selling rate.
+- Supplier.
+- Store.
+- Received quantity.
+- Available quantity.
+
+Reports:
+
+- Expired stock.
+- 30-day expiry.
+- 60-day expiry.
+- 90-day expiry.
+- Batch-wise stock.
+- Batch-wise sales.
+- Batch-wise purchases.
+- Supplier-wise expiry.
+
+Never allow expired stock to be sold.
+
+### G. Inventory Management
+
+- Store-wise stock.
+- Batch-wise stock.
+- Stock ledger.
+- Stock movements.
+- Stock adjustments.
+- Stock count.
+- Stock reconciliation.
+- Stock valuation.
+- Low-stock alerts.
+- Reorder suggestions.
+- Damaged stock.
+- Expired stock.
+
+Warehouse support must be optional.
+
+If warehouse functionality is disabled, the store itself must function as the stock location.
+
+Do not force warehouse creation.
+
+When warehouse functionality is enabled, support multiple stock locations and warehouse-wise inventory.
+
+Every stock change must generate a stock movement record.
+
+Never update inventory balances without corresponding movement records.
+
+Use database locking and concurrency control to prevent overselling.
+
+### H. GST Management — India
+
+Support:
+
+- GSTIN.
+- HSN.
+- CGST.
+- SGST.
+- IGST.
+- Cess.
+- Tax-inclusive pricing.
+- Tax-exclusive pricing.
+- Sales registers.
+- Purchase registers.
+- Credit notes.
+- Debit notes.
+- HSN summaries.
+- Input tax credit reports.
+- Output tax reports.
+- GST reconciliation.
+- GSTR-1 preparation data.
+- GSTR-3B preparation data.
+
+Tax rates and classifications must be configurable.
+
+Keep separate GST registrations independent.
+
+Do not claim actual GST filing integration unless implemented and authorized.
+
+### I. Accounting
+
+Implement a double-entry accounting system:
+
+- Chart of accounts.
+- Account groups.
+- General ledger.
+- Journal vouchers.
+- Cash book.
+- Bank book.
+- Payment vouchers.
+- Receipt vouchers.
+- Contra vouchers.
+- Customer ledger.
+- Supplier ledger.
+- Trial balance.
+- Profit and loss.
+- Balance sheet.
+- Day book.
+- Receivables.
+- Payables.
+- Financial year management.
+- Period locking.
+
+Every posted transaction must maintain balanced debits and credits.
+
+---
+
+## 12. FUTURE HMS INTEGRATION REQUIREMENTS
+
+Although HMS is not part of the initial implementation, follow these architectural rules:
+
+1. Common authentication must work for pharmacy and hospital modules.
+2. Common authorization must support module-specific permissions.
+3. Common organization and user management must be reusable.
+4. Configuration must support future hospital-specific settings.
+5. Subscription management must support enabling/disabling modules.
+6. The database must allow future hospital entities without disturbing pharmacy tables.
+7. Pharmacy APIs must have clear service boundaries.
+8. Hospital integration must use well-defined interfaces.
+9. Patient information must have independent access controls.
+10. Do not assume pharmacy customers and hospital patients are the same entity.
+
+Future module activation should be configuration-driven.
+
+Example enabled modules:
+
+- PHARMACY
+- HOSPITAL
+- LABORATORY
+- ACCOUNTING
+
+Do not build unnecessary HMS tables or fake HMS functionality in the pharmacy release.
+
+---
+
+## 13. DATABASE DESIGN
+
+Use PostgreSQL with UUID primary keys.
+
+Create appropriate tables for:
+
+### Common platform
+
+- tenants
+- organizations
+- organization_members
+- companies
+- company_members
+- stores
+- store_members
+- branches
+- warehouses (optional)
+- tenant_settings
+- organization_settings
+- company_settings
+- store_settings
+
+### Security
+
+- users
+- user_profiles
+- roles
+- permissions
+- role_permissions
+- user_roles
+- user_store_roles
+- user_company_roles
+- Spring Session JDBC tables
+- login_audit_logs
+
+### Configuration
+
+- configuration_definitions
+- configuration_values
+- feature_definitions
+- module_definitions
+- organization_modules
+- number_sequences
+
+### Pharmacy
+
+Include all required product, customer, supplier, purchase, sales, inventory, batch, GST and accounting tables.
+
+### System
+
+- audit_logs
+- attachments
+- notifications
+- notification_templates
+- import_jobs
+- export_jobs
+
+Every business table must have appropriate tenant and business-context references.
+
+Avoid unnecessary duplication of ownership relationships.
+
+Create:
+
+- Complete ER diagram.
+- Table descriptions.
+- Column definitions.
+- Relationships.
+- Foreign keys.
+- Unique constraints.
+- Index definitions.
+- Flyway migrations.
+
+Use immutable transaction history and reversal records.
+
+---
+
+## 14. BACKEND PROJECT STRUCTURE
+
+Use the package:
+
+com.finsure
+
+Suggested modules:
+
+com.finsure
+|
+|-- common
+|-- config
+|-- security
+|   |-- filter
+|   |-- session
+|   |-- principal
+|   |-- authentication
+|-- authorization
+|-- tenant
+|-- organization
+|-- company
+|-- store
+|-- branch
+|-- warehouse
+|-- user
+|-- role
+|-- permission
+|-- subscription
+|-- pharmacy
+|   |-- product
+|   |-- customer
+|   |-- supplier
+|   |-- purchase
+|   |-- sales
+|   |-- inventory
+|   |-- batch
+|   |-- barcode
+|   |-- gst
+|   |-- accounting
+|   |-- reports
+|-- notification
+|-- audit
+|-- hospital (future extension only)
+
+Use feature-based modular architecture.
+
+Each module should contain appropriate:
+
+- controller
+- service
+- repository
+- entity
+- dto
+- mapper
+- validation
+- exception
+
+Avoid giant services and circular dependencies.
+
+Use DTOs rather than exposing JPA entities through APIs.
+
+---
+
+## 15. FRONTEND ARCHITECTURE
+
+Use React and TypeScript.
+
+Suggested structure:
+
+src/
+  app/
+  assets/
+  components/
+    common/
+    forms/
+    tables/
+    dialogs/
+    layout/
+  layouts/
+  pages/
+    dashboard/
+    organizations/
+    companies/
+    stores/
+    products/
+    purchases/
+    sales/
+    inventory/
+    batches/
+    customers/
+    suppliers/
+    accounting/
+    gst/
+    reports/
+    settings/
+    users/
+  features/
+  hooks/
+  services/
+  api/
+  routes/
+  context/
+  utils/
+  types/
+  validations/
+
+### Main UI
+
+Create:
+
+- Collapsible left sidebar.
+- Top navigation.
+- Organization selector.
+- Company selector.
+- Store selector.
+- Warehouse selector only when enabled.
+- Global search.
+- Notifications.
+- User profile.
+- Breadcrumbs.
+- Dashboard content.
+
+Owner must be able to switch between:
+
+- All Stores.
+- Individual Store.
+- Individual Company.
+
+### Design requirements
+
+Create a modern professional healthcare ERP interface.
+
+- White and light-grey background.
+- Deep-blue navigation.
+- Professional typography.
+- Responsive layout.
+- Reusable data tables.
+- Advanced filters.
+- Keyboard-friendly forms.
+- Confirmation dialogs.
+- Toast messages.
+- Skeleton loaders.
+- Empty states.
+- Validation messages.
+- Accessible components.
+
+Avoid cluttered traditional ERP designs.
+
+---
+
+## 16. TRANSACTIONAL BUSINESS RULES
+
+All financial and inventory transactions must be handled through transactional backend services.
+
+### Sales posting
+
+Use a single transactional service to:
+
+1. Validate tenant and store access.
+2. Validate invoice data.
+3. Validate product status.
+4. Lock and validate eligible stock.
+5. Validate batch expiry.
+6. Allocate batches.
+7. Calculate applicable taxes.
+8. Create invoice and invoice items.
+9. Create batch allocations.
+10. Record stock movements.
+11. Update stock balances.
+12. Create accounting journal entries.
+13. Record payments.
+14. Commit transaction.
+
+All operations must succeed or fail together.
+
+### Purchase posting
+
+1. Validate supplier.
+2. Validate purchase invoice.
+3. Validate batch and expiry.
+4. Calculate purchase totals and taxes.
+5. Create purchase records.
+6. Update batch inventory.
+7. Create stock movements.
+8. Update stock balances.
+9. Create accounting entries.
+10. Update supplier outstanding.
+11. Commit transaction.
+
+Prevent duplicate postings.
+
+Preserve posted transaction history.
+
+Implement reversal workflows.
+
+Maintain audit trails.
+
+Ensure stock and accounting consistency.
+
+---
+
+## 17. API DESIGN
+
+Base path:
+
+/api/v1
+
+Implement REST APIs for:
+
+- Authentication.
+- Organizations.
+- Companies.
+- Stores.
+- Users.
+- Roles and permissions.
+- Configurations.
+- Products.
+- Customers.
+- Suppliers.
+- Purchases.
+- Sales.
+- Inventory.
+- Batch management.
+- GST.
+- Accounting.
+- Reports.
+- Subscription management.
+
+All APIs must include appropriate authentication, centralized database-backed authorization, validation, pagination, tenant isolation and error handling.
+
+Use consistent API responses.
+
+Implement idempotency protection for financial transaction posting.
+
+Document APIs using Swagger/OpenAPI.
+
+---
+
+## 18. SECURITY
+
+Implement:
+
+- BCrypt or Argon2 password hashing.
+- Custom Web/Servlet Filter authentication.
+- Server-side session management.
+- Secure HTTP-only cookies.
+- Session expiration.
+- Session revocation.
+- Centralized database-backed RBAC.
+- Tenant isolation.
+- Store-level authorization.
+- Input validation.
+- SQL injection prevention.
+- XSS protection.
+- Secure CORS.
+- HTTPS support.
+- Audit logging.
+- Backup and restoration.
+- Secrets management.
+
+Explicit exclusions for the initial release:
+
+- No CSRF implementation.
+- No session fixation protection.
+- No JWT.
+- No refresh tokens.
+- No rate limiting.
+
+Do not add these features through dependencies, default configurations or indirect middleware.
+
+Every protected request must validate current permissions from database tables through the common authorization component.
+
+---
+
+## 19. TESTING REQUIREMENTS
+
+Backend:
+
+- JUnit 5.
+- Mockito.
+- Spring Boot Test.
+- PostgreSQL integration tests.
+- Testcontainers for testing only.
+
+Frontend:
+
+- Vitest.
+- React Testing Library.
+- Playwright.
+
+Mandatory scenarios:
+
+1. One owner manages multiple stores.
+2. One user accesses multiple assigned stores.
+3. Billing operator cannot access unauthorized stores.
+4. Permission changes take effect immediately without requiring a new login.
+5. Unauthorized requests are rejected.
+6. Tenants cannot access each other's data.
+7. Store-specific pricing works.
+8. Shared product master works.
+9. Warehouse-disabled stores work correctly.
+10. Warehouse-enabled stores work correctly.
+11. Expired stock cannot be sold.
+12. Negative stock restrictions work.
+13. Concurrent billing cannot oversell stock.
+14. Purchase posting updates stock correctly.
+15. Sales posting generates balanced journal entries.
+16. Returns reverse correct stock and accounting effects.
+17. GST calculations work for configured tax rules.
+18. Duplicate posting does not create duplicate transactions.
+19. Configuration inheritance works.
+20. Unauthorized configuration changes are blocked.
+21. Session logout and revocation work.
+22. Unauthenticated API requests are rejected by the custom filter.
+23. Application runs on Linux.
+24. Application runs on Windows.
+
+Do not mark a feature complete until tests pass.
+
+---
+
+## 20. IMPLEMENTATION ROADMAP
+
+Implement one phase at a time.
+
+### Phase 1 — Foundation
+
+- Gradle Groovy DSL Spring Boot project.
+- React TypeScript project.
+- PostgreSQL connection.
+- Flyway.
+- Common configurations.
+- Global error handling.
+- Custom Servlet Filter authentication.
+- PostgreSQL-backed sessions.
+- Centralized database permission checking.
+- Logging.
+- Swagger.
+- Native development setup.
+- Linux and Windows deployment preparation.
+
+### Phase 2 — SaaS and Organization
+
+- Tenant registration.
+- Organization creation.
+- Owner onboarding.
+- Company management.
+- Store management.
+- Optional branches.
+- Optional warehouses.
+- User management.
+- Role management.
+- Permission management.
+- Store assignments.
+
+### Phase 3 — Configuration Engine
+
+- Platform configuration.
+- Organization configuration.
+- Company configuration.
+- Store configuration.
+- Configuration inheritance.
+- Configuration administration UI.
+- Audit configuration changes.
+- Module enablement.
+
+### Phase 4 — Pharmacy Master Data
+
+- Product master.
+- Product categories.
+- Manufacturers.
+- Customers.
+- Suppliers.
+- Units.
+- GST configuration.
+- Barcode management.
+- Store-level overrides.
+
+### Phase 5 — Inventory
+
+- Batch management.
+- Stock balance.
+- Stock ledger.
+- Stock movement.
+- Expiry management.
+- Stock adjustments.
+- Optional warehouse support.
+- Stock valuation.
+
+### Phase 6 — Purchase
+
+- Purchase orders.
+- Goods receipt.
+- Purchase invoices.
+- Purchase returns.
+- Supplier ledger.
+
+### Phase 7 — Sales and Billing
+
+- Fast pharmacy billing.
+- Barcode scanning.
+- Batch allocation.
+- GST.
+- Discounts.
+- Payment methods.
+- Invoice printing.
+- Sales returns.
+
+### Phase 8 — Accounting and GST
+
+- Chart of accounts.
+- Journal entries.
+- General ledger.
+- Payments.
+- Receipts.
+- Trial balance.
+- Profit and loss.
+- Balance sheet.
+- GST reports.
+
+### Phase 9 — Reports and Analytics
+
+- Store-wise reports.
+- Organization dashboard.
+- Consolidated reports.
+- Stock reports.
+- Expiry reports.
+- Sales and purchase reports.
+- Financial reports.
+- Excel and PDF exports.
+
+### Phase 10 — SaaS Administration
+
+- Subscription plans.
+- Tenant management.
+- Usage limits.
+- Feature access.
+- Renewal management.
+- Platform dashboard.
+
+### Phase 11 — Production Readiness
+
+- Security testing.
+- Performance testing.
+- Load testing.
+- Database optimization.
+- Backup and recovery.
+- Logging and monitoring.
+- Linux deployment.
+- Windows deployment.
+- Documentation.
+
+---
+
+## 21. DEVELOPMENT EXECUTION INSTRUCTIONS
+
+Follow these instructions strictly.
+
+1. First understand all business requirements.
+2. Do not generate the entire application in one response.
+3. Do not skip architecture or database design.
+4. Create the system architecture diagram.
+5. Create the module dependency diagram.
+6. Create the complete database ER diagram.
+7. Define tenant and organization isolation.
+8. Define the centralized authorization model.
+9. Define custom Servlet Filter authentication.
+10. Define session storage and lifecycle.
+11. Define configuration inheritance.
+12. Define the Gradle Groovy project structure.
+13. Define the React frontend structure.
+14. Create database migrations.
+15. Implement one phase at a time.
+16. Complete backend, frontend and testing for each module.
+17. Never create fake functionality.
+18. Never leave non-functional buttons.
+19. Never hardcode production business data.
+20. Never bypass transaction management.
+21. Never bypass tenant and store authorization.
+22. Keep documentation updated.
+23. Ensure all code compiles before moving to the next phase.
+
+For every phase, provide:
+
+- Business requirements.
+- Architecture decisions.
+- Database changes.
+- API contracts.
+- Frontend screens.
+- Business rules.
+- Source files created.
+- Unit test results.
+- Integration test results.
+- Known issues.
+- Next phase.
+
+Use realistic seed data only for development and testing.
+
+Do not claim successful implementation without actually running the relevant tests.
+
+---
+
+## 22. INITIAL TASK — START HERE
+
+Do not start generating all pharmacy modules immediately.
+
+First complete the architecture and foundation.
+
+Deliver:
+
+1. Complete system architecture diagram.
+2. Tenant → Organization → Company → Store → Branch → Optional Warehouse ER diagram.
+3. Database schema with relationships.
+4. User and permission architecture.
+5. Centralized database permission-checking implementation design.
+6. Custom Servlet Filter session-based authentication architecture.
+7. Configuration inheritance architecture.
+8. Future HMS integration architecture.
+9. Backend Gradle Groovy DSL project structure.
+10. Frontend React project structure.
+11. PostgreSQL initial Flyway migrations.
+12. Java 21 and PostgreSQL local installation instructions.
+13. Working owner registration and login.
+14. Working organization creation.
+15. Working multiple-store onboarding.
+16. Working store selector.
+17. Basic owner dashboard.
+18. Linux and Windows deployment instructions.
+
+Once Phase 1 is completed and verified, proceed to Phase 2.
+
+Do not skip architecture or database design.
+
+Do not mark features complete until implemented and tested.
+
+---
+
+## 23. FINAL PRODUCT VISION
+
+Build **Finsure**, a commercial-grade, India-focused, multi-tenant healthcare ERP SaaS platform.
+
+Start with a complete Pharmacy Store Management product.
+
+Allow one owner to operate multiple independent pharmacy stores from a centralized dashboard while maintaining independent inventory, billing, users, GST registrations, companies and accounting.
+
+Prepare the architecture for future Hospital Management System integration using reusable common platform infrastructure.
+
+Mandatory technologies:
+
+- Java 21.
+- Spring Boot 3.x.
+- Gradle Groovy DSL.
+- React.
+- TypeScript.
+- PostgreSQL.
+- Custom Web/Servlet Filter authentication.
+- Server-side session-based authentication.
+
+Mandatory operational requirements:
+
+- Linux and Windows deployment.
+- No Docker.
+- No JWT.
+- No CSRF implementation for now.
+- No session fixation protection.
+- No rate limiting.
+- Warehouse optional.
+- Database permission checks on every protected request through a common authorization component.
+- Configuration-driven business functionality.
+
+Prioritize correctness, security, maintainability, usability and scalability over generating code quickly.
+
+The final result must be a genuine commercial healthcare ERP platform, not a prototype or a simple pharmacy billing application.

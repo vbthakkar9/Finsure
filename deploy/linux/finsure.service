@@ -1,0 +1,28 @@
+# /etc/systemd/system/finsure.service
+[Unit]
+Description=Finsure healthcare ERP (Spring Boot)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=finsure
+Group=finsure
+WorkingDirectory=/opt/finsure
+EnvironmentFile=/etc/finsure/finsure.env
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/finsure/finsure.jar --spring.profiles.active=prod
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=45
+LimitNOFILE=65536
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/finsure/logs
+
+[Install]
+WantedBy=multi-user.target

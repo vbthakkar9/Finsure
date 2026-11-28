@@ -1,0 +1,70 @@
+# Configuration Engine
+
+Business behaviour is configuration-driven. Definitions are reference data (Flyway V7, later
+module migrations add their own). Values are overrides at a scope.
+
+## Tables
+
+* `configuration_definitions`: key, module, category, data type (`STRING`, `INTEGER`, `DECIMAL`,
+  `BOOLEAN`, `ENUM`, `JSON`), constraints (allowed values, min/max, regex), `default_value`,
+  `allowed_scopes`, `user_overridable`, `is_sensitive`, `required_permission`.
+* `configuration_values`: (definition, scope_type, scope_id) → JSONB value, versioned and audited.
+* `organization_settings`, `company_settings`, `store_settings`, `tenant_settings`: structured
+  profile data (address, contact, receipt header/footer). This data is not inherited.
+
+## Inheritance
+
+```mermaid
+flowchart LR
+    U[USER<br/>only if user_overridable] --> S[STORE] --> C[COMPANY] --> O[ORGANIZATION] --> P[PLATFORM] --> D[definition default]
+```
+
+The first scope that (a) is allowed by the definition, (b) exists in the current context and
+(c) has a stored value wins. The response tells the UI where a value comes from (`source`).
+`ConfigurationResolver` is a pure function covered by `ConfigurationResolverTest`.
+
+Identity-related settings (password policy, session timeout, concurrent sessions) are
+**platform-only** because a user can belong to several organizations.
+
+## Writing values
+
+`PUT /api/v1/configurations/{scope}/{scopeId}/{key}` with `{"value": ...}`
+(`scopeId` = `platform` for PLATFORM, the user's own id for USER).
+
+1. The scope must be in `allowed_scopes` (USER also requires `user_overridable`).
+2. Authorization at the **target** scope: `required_permission` (default `CONFIG_MANAGE`) on that
+   organization/company/store, platform admin for PLATFORM, and only yourself for USER.
+3. The value is validated against the data type and constraints.
+4. The change is written to `audit_logs` with before/after values, in the same transaction.
+
+`DELETE` on the same path removes the override, so the inherited value applies again.
+
+## Reading values
+
+* `GET /api/v1/configurations/effective`: all keys for the selected context (`CONFIG_VIEW`).
+* `GET /api/v1/me/preferences`: GENERAL keys (currency, time zone, formats) for any member.
+* In code: `configurationService.getBoolean("inventory.negative_stock_allowed", ConfigChain.of(ctx))`.
+
+Values are read from the database each time (no cache), so changes apply immediately.
+
+## Seeded keys (V7)
+
+| Category | Keys |
+|---|---|
+| General | `general.currency`, `general.timezone`, `general.date_format`, `general.number_format`, `general.financial_year_start_month` |
+| Billing | `billing.invoice_prefix`, `billing.invoice_sequence_scope`, `billing.invoice_number_padding`, `billing.print_format`, `billing.pricing_mode`, `billing.max_discount_percent`, `billing.round_off_rule`, `billing.payment_methods`, `billing.credit_sales_enabled` |
+| Inventory | `inventory.negative_stock_allowed`, `inventory.valuation_method`, `inventory.batch_selection`, `inventory.expiry_alert_days`, `inventory.adjustment_requires_approval` |
+| Purchase | `purchase.approval_required`, `purchase.free_quantity_enabled`, `purchase.return_window_days`, `purchase.default_credit_days` |
+| GST | `gst.tax_calculation`, `gst.cess_enabled` |
+| Security | `security.password_min_length`, `security.password_require_mixed`, `security.session_timeout_minutes`, `security.max_concurrent_sessions`, `security.password_reset_token_minutes`, `audit.configuration_changes_enabled` |
+
+SaaS limits (maximum stores/users/companies/storage, enabled modules) come from the
+subscription plan (`subscription_plans`, `subscription_plan_modules`), with per-tenant overrides
+on `tenant_subscriptions`.
+
+## Number sequences
+
+`number_sequences` + `NumberSequenceService.next(...)` provide gap-free numbering per
+(tenant, key, scope, period) under a row lock, inside the caller's transaction. Store codes use
+it today. Invoice numbering (Phase 7) will combine it with `billing.invoice_prefix`,
+`billing.invoice_sequence_scope` and the financial year.

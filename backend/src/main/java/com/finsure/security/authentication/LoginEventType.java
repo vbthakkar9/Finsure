@@ -1,0 +1,6 @@
+package com.finsure.security.authentication;
+
+public enum LoginEventType {
+    LOGIN_SUCCESS, LOGIN_FAILURE, LOGOUT, SESSION_REVOKED, SESSION_EVICTED,
+    PASSWORD_RESET_REQUESTED, PASSWORD_RESET_COMPLETED
+}

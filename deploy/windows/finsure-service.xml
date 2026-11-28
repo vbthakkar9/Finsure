@@ -1,0 +1,37 @@
+<!--
+  WinSW service definition for Finsure. Rename WinSW-x64.exe to finsure-service.exe and place it
+  next to this file in C:\finsure. Then run, as Administrator:
+    C:\finsure\finsure-service.exe install
+    C:\finsure\finsure-service.exe start
+  Secrets: set FINSURE_DB_PASSWORD as a machine environment variable (see INSTALL.md) instead of
+  writing it here, or restrict this file's ACL to Administrators and SYSTEM.
+-->
+<service>
+  <id>finsure</id>
+  <name>Finsure ERP</name>
+  <description>Finsure healthcare ERP (Spring Boot)</description>
+  <executable>C:\Program Files\Eclipse Adoptium\jdk-21\bin\java.exe</executable>
+  <arguments>-Xms512m -Xmx1g -XX:+UseG1GC -Duser.timezone=UTC -jar "C:\finsure\finsure.jar" --spring.profiles.active=prod</arguments>
+  <workingdirectory>C:\finsure</workingdirectory>
+
+  <env name="FINSURE_DB_URL" value="jdbc:postgresql://localhost:5432/finsure"/>
+  <env name="FINSURE_DB_USERNAME" value="finsure"/>
+  <env name="FINSURE_PORT" value="8080"/>
+  <env name="FINSURE_COOKIE_SECURE" value="true"/>
+  <env name="FINSURE_FRONTEND_BASE_URL" value="https://erp.example.com"/>
+  <env name="FINSURE_LOG_FILE" value="C:\finsure\logs\finsure.log"/>
+
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>true</delayedAutoStart>
+  <depend>postgresql-x64-18</depend>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <stoptimeout>45 sec</stoptimeout>
+
+  <logpath>C:\finsure\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+</service>

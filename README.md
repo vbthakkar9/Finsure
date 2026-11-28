@@ -1,1 +1,64 @@
 # Finsure
+
+Finsure is a multi-tenant healthcare ERP for India. The first product is pharmacy store
+management: independent stores, chains, and several companies and GST registrations under one
+owner. The architecture is prepared for future hospital (HMS) modules.
+
+| Layer | Technology |
+|---|---|
+| Backend | Java 21, Spring Boot 3.5, Spring Security (authorization infrastructure), Spring Session JDBC, Spring Data JPA, Flyway, MapStruct, Springdoc. Built with Gradle (Groovy DSL) |
+| Frontend | React 19, TypeScript, Vite, MUI 7, React Router, TanStack Query, React Hook Form + Zod, Axios, Recharts, Day.js |
+| Database | PostgreSQL 16+ (developed on 18) |
+| Deployment | executable JAR + Nginx on Linux (systemd) or Windows (WinSW service). No Docker |
+
+## Repository
+
+```
+backend/    Spring Boot application (com.finsure), Flyway migrations, tests
+frontend/   React SPA, Vitest unit tests, Playwright e2e
+docs/       architecture, database (ER), security, configuration, HMS integration, phase reports
+deploy/     linux/ (systemd, backup), windows/ (WinSW, backup), nginx/, sql/ (database bootstrap)
+```
+
+## Local development quick start
+
+Prerequisites: JDK 21, PostgreSQL running on `localhost:5432`, Node.js 20+.
+
+```bash
+# 1. Databases (role finsure / password "finsure" for development only)
+psql -U postgres -h localhost -f deploy/sql/create-databases.sql
+
+# 2. Backend: http://localhost:8080 (Swagger UI at /swagger-ui.html)
+cd backend
+./gradlew bootRun                # Windows: .\gradlew.bat bootRun
+
+# 3. Frontend: http://localhost:5173 (proxies /api to :8080)
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173/register to create an owner account. That creates the organization,
+company and first store in one step.
+
+## Build and test
+
+```bash
+cd backend && ./gradlew clean build     # unit + PostgreSQL integration tests (database finsure_test), builds build/libs/finsure.jar
+cd frontend && npm test                 # Vitest + React Testing Library
+cd frontend && npm run build            # production bundle in frontend/dist
+cd frontend && npx playwright install chromium && npm run e2e   # end-to-end (needs the backend running and `npm run build`)
+```
+
+Integration tests use a local PostgreSQL database (`finsure_test`, rebuilt by Flyway on each run).
+Override the connection with `FINSURE_TEST_DB_URL`, `FINSURE_TEST_DB_USERNAME` and `FINSURE_TEST_DB_PASSWORD`.
+
+## Documentation
+
+* [Architecture](docs/architecture.md): system and module diagrams, tenant isolation, authorization
+* [Database](docs/database.md): ER diagrams, constraints, migrations
+* [Security](docs/security.md): session filter flow, session lifecycle, RBAC, explicit exclusions
+* [Configuration engine](docs/configuration.md): inheritance and keys
+* [HMS integration](docs/hms-integration.md): extension points for the hospital modules
+* [Phase 1 report](docs/phase-1-report.md): what is implemented, test results, known issues
+* Deployment: [Linux](deploy/linux/INSTALL.md) · [Windows](deploy/windows/INSTALL.md)

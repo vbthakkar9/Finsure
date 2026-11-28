@@ -1,0 +1,103 @@
+import { z } from 'zod';
+import { isValidGstin } from '@/utils/gstin';
+
+const optionalText = (max: number) => z.string().trim().max(max).optional().or(z.literal(''));
+const stateCode = z.string().regex(/^$|^[0-9]{2}$/, 'Select a state').optional();
+const pincode = z.string().trim().regex(/^$|^[1-9][0-9]{5}$/, 'Enter a 6-digit PIN code').optional();
+export const gstinField = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine((v) => v === '' || isValidGstin(v), 'Enter a valid 15-character GSTIN')
+  .optional();
+
+export const loginSchema = z.object({
+  email: z.string().trim().min(1, 'Email is required').email('Enter a valid email'),
+  password: z.string().min(1, 'Password is required'),
+});
+export type LoginForm = z.infer<typeof loginSchema>;
+
+export const passwordField = z
+  .string()
+  .min(8, 'At least 8 characters')
+  .max(72, 'At most 72 characters')
+  .refine((v) => /[A-Za-z]/.test(v) && /[0-9]/.test(v), 'Use letters and digits');
+
+export const registerSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Enter your name').max(150),
+    email: z.string().trim().email('Enter a valid email').max(254),
+    mobile: z.string().trim().regex(/^$|^[+0-9 -]{7,20}$/, 'Enter a valid phone number').optional(),
+    password: passwordField,
+    confirmPassword: z.string(),
+    businessName: z.string().trim().min(2, 'Enter your business name').max(200),
+    gstin: gstinField,
+    storeName: optionalText(200),
+    storeCity: optionalText(100),
+    storeStateCode: stateCode,
+    storePincode: pincode,
+    drugLicenseNumber: optionalText(100),
+  })
+  .refine((d) => d.password === d.confirmPassword, { path: ['confirmPassword'], message: 'Passwords do not match' })
+  .refine((d) => !d.gstin || !d.storeStateCode || d.gstin.startsWith(d.storeStateCode), {
+    path: ['storeStateCode'],
+    message: 'State must match the GSTIN state code',
+  });
+export type RegisterForm = z.infer<typeof registerSchema>;
+
+export const forgotSchema = z.object({ email: z.string().trim().email('Enter a valid email') });
+export const resetSchema = z
+  .object({ password: passwordField, confirmPassword: z.string() })
+  .refine((d) => d.password === d.confirmPassword, { path: ['confirmPassword'], message: 'Passwords do not match' });
+
+export const storeDetailsSchema = z.object({
+  name: z.string().trim().min(2, 'Enter the store name').max(200),
+  code: z.string().trim().regex(/^$|^[A-Za-z0-9_-]{1,30}$/, 'Letters, digits, - and _ only').optional(),
+  storeType: z.enum(['RETAIL', 'WHOLESALE', 'HOSPITAL_PHARMACY']),
+  gstRegistrationId: z.string().optional(),
+  drugLicenseNumber: optionalText(100),
+  phone: z.string().trim().regex(/^$|^[+0-9 -]{7,20}$/, 'Enter a valid phone number').optional(),
+  email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
+  addressLine1: optionalText(200),
+  addressLine2: optionalText(200),
+  city: optionalText(100),
+  district: optionalText(100),
+  stateCode,
+  pincode,
+  warehouseEnabled: z.boolean(),
+});
+export type StoreDetailsForm = z.infer<typeof storeDetailsSchema>;
+
+export const companySchema = z.object({
+  name: z.string().trim().min(2, 'Enter the company name').max(200),
+  legalName: optionalText(200),
+  pan: z.string().trim().toUpperCase().regex(/^$|^[A-Z]{5}[0-9]{4}[A-Z]$/, 'Enter a valid PAN').optional(),
+  businessType: z.enum(['PROPRIETORSHIP', 'PARTNERSHIP', 'LLP', 'PRIVATE_LIMITED', 'PUBLIC_LIMITED', 'TRUST', 'OTHER']),
+  gstin: gstinField,
+});
+export type CompanyForm = z.infer<typeof companySchema>;
+
+export const BUSINESS_TYPES = [
+  { value: 'PROPRIETORSHIP', label: 'Proprietorship' },
+  { value: 'PARTNERSHIP', label: 'Partnership' },
+  { value: 'LLP', label: 'LLP' },
+  { value: 'PRIVATE_LIMITED', label: 'Private limited' },
+  { value: 'PUBLIC_LIMITED', label: 'Public limited' },
+  { value: 'TRUST', label: 'Trust' },
+  { value: 'OTHER', label: 'Other' },
+];
+
+export const STORE_TYPES = [
+  { value: 'RETAIL', label: 'Retail pharmacy' },
+  { value: 'WHOLESALE', label: 'Wholesale' },
+  { value: 'HOSPITAL_PHARMACY', label: 'Hospital pharmacy' },
+];
+
+/** Removes empty strings so optional fields are sent as absent. */
+export function compact<T extends Record<string, unknown>>(values: T): T {
+  const result: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(values)) {
+    if (v !== '' && v !== undefined) result[k] = v;
+  }
+  return result as T;
+}

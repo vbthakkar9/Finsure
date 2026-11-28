@@ -1,0 +1,21 @@
+# Automated tests run against a local PostgreSQL database (no containers).
+# Create it with deploy/sql/create-databases.sql. Override with FINSURE_TEST_DB_* variables.
+spring:
+  datasource:
+    url: ${FINSURE_TEST_DB_URL:jdbc:postgresql://localhost:5432/finsure_test}
+    username: ${FINSURE_TEST_DB_USERNAME:finsure}
+    password: ${FINSURE_TEST_DB_PASSWORD:finsure}
+    hikari:
+      maximum-pool-size: 30
+  flyway:
+    clean-disabled: false
+
+finsure:
+  security:
+    bcrypt-strength: 4
+  frontend:
+    base-url: http://localhost:5173
+
+logging:
+  file:
+    name: build/test-logs/finsure-test.log

@@ -1,0 +1,36 @@
+import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined';
+import CorporateFareOutlinedIcon from '@mui/icons-material/CorporateFareOutlined';
+import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
+import RocketLaunchOutlinedIcon from '@mui/icons-material/RocketLaunchOutlined';
+import type { ReactNode } from 'react';
+
+export interface NavItem {
+  path: string;
+  label: string;
+  icon: ReactNode;
+  /** Shown when the user has any of these permissions in the selected context. Omitted means always shown. */
+  anyOf?: string[];
+  /** Only meaningful at organization level ("All stores"). */
+  orgLevelOnly?: boolean;
+}
+
+/** Only modules that exist in this release are listed. No placeholder entries. */
+export const NAV_ITEMS: NavItem[] = [
+  { path: '/', label: 'Dashboard', icon: <DashboardOutlinedIcon />, anyOf: ['DASHBOARD_VIEW'] },
+  { path: '/onboarding', label: 'Onboarding', icon: <RocketLaunchOutlinedIcon />, anyOf: ['STORE_MANAGE'], orgLevelOnly: true },
+  { path: '/stores', label: 'Stores', icon: <StorefrontOutlinedIcon /> },
+  { path: '/companies', label: 'Companies', icon: <ApartmentOutlinedIcon />, anyOf: ['COMPANY_VIEW'] },
+  { path: '/organization', label: 'Organization', icon: <CorporateFareOutlinedIcon />, anyOf: ['ORG_VIEW'], orgLevelOnly: true },
+  { path: '/settings', label: 'Settings', icon: <TuneOutlinedIcon />, anyOf: ['CONFIG_VIEW'] },
+];
+
+export const ROUTE_LABELS: Record<string, string> = {
+  '': 'Dashboard',
+  onboarding: 'Onboarding',
+  stores: 'Stores',
+  companies: 'Companies',
+  organization: 'Organization',
+  settings: 'Settings',
+};
