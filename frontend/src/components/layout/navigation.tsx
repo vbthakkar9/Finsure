@@ -6,6 +6,7 @@ import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import RocketLaunchOutlinedIcon from '@mui/icons-material/RocketLaunchOutlined';
 import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
+import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
 import type { ReactNode } from 'react';
 
 export interface NavItem {
@@ -16,6 +17,8 @@ export interface NavItem {
   anyOf?: string[];
   /** Only meaningful at organization level ("All stores"). */
   orgLevelOnly?: boolean;
+  /** Shown only to platform administrators (no organization permission needed). */
+  platformAdminOnly?: boolean;
 }
 
 /** Only modules that exist in this release are listed. No placeholder entries. */
@@ -28,6 +31,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/users', label: 'Users', icon: <PeopleAltOutlinedIcon />, anyOf: ['USER_VIEW'] },
   { path: '/roles', label: 'Roles', icon: <AdminPanelSettingsOutlinedIcon />, anyOf: ['ROLE_VIEW'] },
   { path: '/settings', label: 'Settings', icon: <TuneOutlinedIcon />, anyOf: ['CONFIG_VIEW'] },
+  { path: '/platform/settings', label: 'Platform settings', icon: <PublicOutlinedIcon />, platformAdminOnly: true },
 ];
 
 export const ROUTE_LABELS: Record<string, string> = {
@@ -40,4 +44,5 @@ export const ROUTE_LABELS: Record<string, string> = {
   users: 'Users',
   roles: 'Roles',
   profile: 'My profile',
+  platform: 'Platform',
 };

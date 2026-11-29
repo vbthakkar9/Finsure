@@ -36,6 +36,22 @@ public final class OrganizationDtos {
                                   String addressLine2, String city, String stateCode, String pincode) {
     }
 
-    public record ModuleDto(String code, String name, boolean enabled, boolean available, boolean core) {
+    /**
+     * @param available false = planned module that cannot be enabled yet
+     * @param inPlan    included in the tenant's subscription plan
+     */
+    public record ModuleDto(String code, String name, String description, boolean enabled, boolean available,
+                            boolean core, boolean inPlan) {
+    }
+
+    /**
+     * @param overridden true when the organization set the switch explicitly (false = default applies)
+     * @param moduleEnabled the feature's module is enabled (a feature of a disabled module is off)
+     */
+    public record FeatureDto(String code, String moduleCode, String name, String description, boolean enabled,
+                             boolean defaultEnabled, boolean overridden, boolean moduleEnabled) {
+    }
+
+    public record ToggleRequest(@NotNull Boolean enabled) {
     }
 }

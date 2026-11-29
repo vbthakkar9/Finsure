@@ -17,6 +17,7 @@ import { DataTable } from '@/components/tables/DataTable';
 import { FormSelect, FormTextField } from '@/components/forms/FormFields';
 import { BUSINESS_TYPES, compact, companySchema, gstinField, type CompanyForm } from '@/validations/schemas';
 import { stateName } from '@/utils/indianStates';
+import { CompanyProfileCard } from '@/features/companies/CompanyProfileCard';
 import type { Company, GstRegistration } from '@/types/api';
 
 export function CompanyDetailPage() {
@@ -29,6 +30,7 @@ export function CompanyDetailPage() {
       <PageHeader title={data.name} subtitle={data.pan ? `PAN ${data.pan}` : 'PAN not set'} actions={<StatusChip status={data.status} />} />
       <Stack spacing={3}>
         <CompanyEditCard company={data} />
+        <CompanyProfileCard companyId={data.id} />
         <GstRegistrationsCard company={data} />
       </Stack>
     </>

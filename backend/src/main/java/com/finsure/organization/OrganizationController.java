@@ -2,6 +2,8 @@ package com.finsure.organization;
 
 import com.finsure.common.api.ApiResponse;
 import com.finsure.organization.dto.OrganizationDtos.CreateOrganizationRequest;
+import com.finsure.organization.dto.OrganizationDtos.FeatureDto;
+import com.finsure.organization.dto.OrganizationDtos.ToggleRequest;
 import com.finsure.organization.dto.OrganizationDtos.ModuleDto;
 import com.finsure.organization.dto.OrganizationDtos.OrganizationDto;
 import com.finsure.organization.dto.OrganizationDtos.UpdateOrganizationRequest;
@@ -30,6 +32,7 @@ import java.util.UUID;
 public class OrganizationController {
 
     private final OrganizationService organizationService;
+    private final ModuleService moduleService;
 
     @Operation(summary = "Create another organization in the current tenant (ORG_MANAGE, plan limit)")
     @PostMapping
@@ -53,6 +56,27 @@ public class OrganizationController {
     @GetMapping("/{orgId}/modules")
     @PreAuthorize("@commonAuthorizationService.hasOrganizationAccess(authentication, #orgId)")
     public ApiResponse<List<ModuleDto>> modules(@PathVariable UUID orgId) {
-        return ApiResponse.ok(organizationService.modules(orgId));
+        return ApiResponse.ok(moduleService.modules(orgId));
+    }
+
+    @Operation(summary = "Enable or disable a module included in the plan (MODULE_MANAGE)")
+    @PutMapping("/{orgId}/modules/{code}")
+    public ApiResponse<ModuleDto> setModule(@PathVariable UUID orgId, @PathVariable String code,
+                                            @Valid @RequestBody ToggleRequest request) {
+        return ApiResponse.ok(moduleService.setModule(orgId, code, request.enabled()));
+    }
+
+    @Operation(summary = "Optional features of the organization and whether they are on")
+    @GetMapping("/{orgId}/features")
+    @PreAuthorize("@commonAuthorizationService.hasOrganizationAccess(authentication, #orgId)")
+    public ApiResponse<List<FeatureDto>> features(@PathVariable UUID orgId) {
+        return ApiResponse.ok(moduleService.features(orgId));
+    }
+
+    @Operation(summary = "Turn an optional feature on or off (MODULE_MANAGE)")
+    @PutMapping("/{orgId}/features/{code}")
+    public ApiResponse<FeatureDto> setFeature(@PathVariable UUID orgId, @PathVariable String code,
+                                              @Valid @RequestBody ToggleRequest request) {
+        return ApiResponse.ok(moduleService.setFeature(orgId, code, request.enabled()));
     }
 }

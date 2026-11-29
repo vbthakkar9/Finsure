@@ -19,6 +19,7 @@ Migrations live in `backend/src/main/resources/db/migration` and are applied by 
 | V7 | reference data: modules, features, permissions, system roles and grants, trial plan, configuration definitions, notification templates |
 | V8 | `organization_invitations` (Phase 2) |
 | V9 | `permissions.scope_level` (grantable role level) and its values, removal of organization-only `USER_VIEW` from company/store system roles, `security.invitation_ttl_hours`, `INVITATION` template, `PASSWORD_CHANGED` login event |
+| V10 | `organization_features` (per-organization feature switches over `feature_definitions`), `MODULE_MANAGE` permission (OWNER, ORG_ADMIN), audit-switch description (Phase 3) |
 
 ## ER diagram: platform, hierarchy and security
 
@@ -38,6 +39,8 @@ erDiagram
     users ||--o{ organization_members : ""
     organizations ||--o{ organization_invitations : "invites"
     roles ||--o{ organization_invitations : "initial role"
+    feature_definitions ||--o{ organization_features : ""
+    organizations ||--o{ organization_features : switches
     organizations ||--o{ organization_modules : enables
     organizations ||--|| organization_settings : profile
     organizations ||--o{ companies : ""

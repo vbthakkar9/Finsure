@@ -39,6 +39,53 @@ Identity-related settings (password policy, session timeout, concurrent sessions
 
 `DELETE` on the same path removes the override, so the inherited value applies again.
 
+Optional conflict check (Phase 3): send `expectedVersion` (body for `PUT`, query parameter for
+`DELETE`) with the version of the override at that level as last read, or `-1` when none existed.
+A mismatch returns 409 `CONFIG_CONFLICT`. Without it, the last write wins.
+
+Settings belong to a module (`module_code`). Settings of a module that is not enabled for the
+organization are omitted from reads and rejected on write (`MODULE_DISABLED`). Core (PLATFORM)
+settings are always available.
+
+Auditing (step 4): sensitive settings are always audited; other settings while
+`audit.configuration_changes_enabled` resolves to true for the changed level (default true).
+
+## Administration API (Phase 3)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /configurations/view?scope=&scopeId=` | every setting as seen at an explicit organization, company or store (or PLATFORM), with `source`, `settableHere`, `overriddenHere`, `version`, `canEdit`. Independent of the context headers |
+| `GET /configurations/keys/{key}/chain?scope=&scopeId=` | value stored at each level (platform → organization → company → store), who changed it and when, and which level wins |
+| `GET /configurations/history?scope=&scopeId=[&key=]` | change history from `audit_logs`: one level, or with `key` that key across the chain (platform rows only for platform administrators) |
+
+The Settings page uses these: the "Configure" picker selects the level (organization, a company or
+a store) without changing the top-bar selection. Platform administrators get a separate
+"Platform settings" page. Personal preferences (user-overridable keys) are edited on My profile.
+
+## Modules and features
+
+* `PUT /organizations/{id}/modules/{code}` `{enabled}`: modules in the plan can be switched by
+  `MODULE_MANAGE`; core modules are always on, planned modules cannot be enabled. Data is kept.
+* `GET/PUT /organizations/{id}/features/{code}`: optional features (`organization_features`
+  overrides `feature_definitions.default_enabled`). Enforced by the backend:
+
+| Feature | When off |
+|---|---|
+| `MULTI_COMPANY` | no additional active company (create, reactivate, bulk onboarding) |
+| `BRANCHES` | no new branches, no reactivation |
+| `WAREHOUSES` | no warehouse mode on stores, no new or reactivated warehouses |
+
+Existing records are never deleted by switching something off.
+
+## Profile settings (not inherited)
+
+* `GET/PUT /stores/{id}/settings`: receipt header and footer, pharmacist name and registration
+  number (`STORE_VIEW` / `STORE_MANAGE`).
+* `GET/PUT /companies/{id}/settings`: registered address, contact, invoice terms
+  (`COMPANY_VIEW` / `COMPANY_MANAGE`).
+
+Both use optimistic `version` and are audited.
+
 ## Reading values
 
 * `GET /api/v1/configurations/effective`: all keys for the selected context (`CONFIG_VIEW`).

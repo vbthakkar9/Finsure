@@ -47,6 +47,23 @@ public final class CompanyDtos {
                              String businessType, String status, long version, Instant createdAt) {
     }
 
+    /** Registered address, contact and invoice terms of the company (not inherited). */
+    public record CompanySettingsDto(UUID companyId, String email, String phone, String addressLine1, String addressLine2,
+                                     String city, String stateCode, String pincode, String invoiceTerms, long version) {
+    }
+
+    public record CompanySettingsRequest(
+            @jakarta.validation.constraints.Email @Size(max = 254) String email,
+            @Size(max = 20) String phone,
+            @Size(max = 200) String addressLine1,
+            @Size(max = 200) String addressLine2,
+            @Size(max = 100) String city,
+            @Pattern(regexp = "^$|^[0-9]{2}$") String stateCode,
+            @Pattern(regexp = "^$|^[1-9][0-9]{5}$") String pincode,
+            @Size(max = 2000) String invoiceTerms,
+            @NotNull Long version) {
+    }
+
     public record GstRegistrationDto(UUID id, UUID companyId, String gstin, String stateCode, String legalName,
                                      String tradeName, String registrationType, LocalDate effectiveFrom,
                                      LocalDate effectiveTo, boolean primary, String status) {

@@ -16,12 +16,15 @@ import com.finsure.company.entity.CompanyGstRegistration;
 import com.finsure.company.repository.CompanyGstRegistrationRepository;
 import com.finsure.company.repository.CompanyRepository;
 import com.finsure.configuration.sequence.NumberSequenceService;
+import com.finsure.organization.ModuleAccess;
 import com.finsure.security.principal.SecurityUtils;
 import com.finsure.store.dto.StoreDtos.BranchDto;
 import com.finsure.store.dto.StoreDtos.BranchRequest;
 import com.finsure.store.dto.StoreDtos.CreateStoreRequest;
 import com.finsure.store.dto.StoreDtos.StoreDetails;
 import com.finsure.store.dto.StoreDtos.StoreDto;
+import com.finsure.store.dto.StoreDtos.StoreSettingsDto;
+import com.finsure.store.dto.StoreDtos.StoreSettingsRequest;
 import com.finsure.store.dto.StoreDtos.UpdateStoreRequest;
 import com.finsure.store.dto.StoreDtos.WarehouseDto;
 import com.finsure.store.dto.StoreDtos.WarehouseRequest;
@@ -65,6 +68,7 @@ public class StoreService {
     private final SubscriptionService subscriptionService;
     private final NumberSequenceService sequenceService;
     private final AuditService auditService;
+    private final ModuleAccess moduleAccess;
 
     /** Stores in the selected organization that the user can access, optionally for one company. */
     @Transactional(readOnly = true)
@@ -100,6 +104,9 @@ public class StoreService {
         store.setCompanyId(company.getId());
         store.setCode(resolveCode(company, details.code()));
         apply(store, company, details);
+        if (details.warehouseEnabled()) {
+            requireWarehouses(company.getOrganizationId());
+        }
         store.setWarehouseEnabled(details.warehouseEnabled());
         store = storeRepository.saveAndFlush(store);
 
@@ -144,6 +151,9 @@ public class StoreService {
         if (details.warehouseEnabled() != store.isWarehouseEnabled()) {
             AuthorizedContext ctx = contextResolver.forStore(SecurityUtils.currentUserId(), storeId).orElseThrow();
             authorizationService.require(ctx, "WAREHOUSE_MANAGE");
+            if (details.warehouseEnabled()) {
+                requireWarehouses(store.getOrganizationId());
+            }
             store.setWarehouseEnabled(details.warehouseEnabled());
             if (details.warehouseEnabled()) {
                 ensureDefaultWarehouse(store);
@@ -174,6 +184,7 @@ public class StoreService {
     @Transactional
     public WarehouseDto addWarehouse(UUID storeId, WarehouseRequest request) {
         Store store = load(storeId);
+        requireWarehouses(store.getOrganizationId());
         if (!store.isWarehouseEnabled()) {
             throw BusinessException.badRequest("WAREHOUSE_DISABLED",
                     "Enable warehouse support for this store before adding warehouses");
@@ -202,6 +213,7 @@ public class StoreService {
     @Transactional
     public BranchDto addBranch(UUID storeId, BranchRequest request) {
         Store store = load(storeId);
+        requireBranches(store.getOrganizationId());
         String code = request.code().toUpperCase(Locale.ROOT);
         if (branchRepository.existsByStoreIdAndCodeIgnoreCase(storeId, code)) {
             throw BusinessException.conflict("BRANCH_CODE_EXISTS", "Branch code " + code + " already exists");
@@ -248,6 +260,9 @@ public class StoreService {
     public BranchDto setBranchStatus(UUID storeId, UUID branchId, boolean active) {
         Store store = load(storeId);
         Branch b = branchRepository.findByIdAndStoreId(branchId, storeId).orElseThrow(() -> BusinessException.notFound("Branch"));
+        if (active) {
+            requireBranches(store.getOrganizationId());
+        }
         String status = active ? "ACTIVE" : "INACTIVE";
         if (!status.equals(b.getStatus())) {
             b.setStatus(status);
@@ -290,6 +305,9 @@ public class StoreService {
         Store store = load(storeId);
         Warehouse w = warehouseRepository.findByIdAndStoreId(warehouseId, storeId)
                 .orElseThrow(() -> BusinessException.notFound("Warehouse"));
+        if (active) {
+            requireWarehouses(store.getOrganizationId());
+        }
         if (active && !store.isWarehouseEnabled()) {
             throw BusinessException.badRequest("WAREHOUSE_DISABLED", "Enable warehouse support for this store first");
         }
@@ -333,7 +351,59 @@ public class StoreService {
         return mapper.toDto(w);
     }
 
+    // ------------------------------------------------------------ receipt profile
+
+    @Transactional
+    public StoreSettingsDto settings(UUID storeId) {
+        return toSettingsDto(loadSettings(load(storeId)));
+    }
+
+    @Transactional
+    public StoreSettingsDto updateSettings(UUID storeId, StoreSettingsRequest request) {
+        Store store = load(storeId);
+        StoreSettings s = loadSettings(store);
+        if (!s.getVersion().equals(request.version())) {
+            throw new ObjectOptimisticLockingFailureException(StoreSettings.class, s.getId());
+        }
+        StoreSettingsDto before = toSettingsDto(s);
+        s.setReceiptHeader(blankToNull(request.receiptHeader()));
+        s.setReceiptFooter(blankToNull(request.receiptFooter()));
+        s.setPharmacistName(blankToNull(request.pharmacistName()));
+        s.setPharmacistRegistrationNumber(blankToNull(request.pharmacistRegistrationNumber()));
+        StoreSettingsDto after = toSettingsDto(storeSettingsRepository.saveAndFlush(s));
+        auditService.record(AuditEvent.builder().tenantId(store.getTenantId()).organizationId(store.getOrganizationId())
+                .companyId(store.getCompanyId()).storeId(storeId).category(AuditCategory.CONFIGURATION)
+                .action("STORE_SETTINGS_UPDATED").entityType("store_settings").entityId(s.getId())
+                .before(before).after(after).build());
+        return after;
+    }
+
+    /** Stores created before settings existed get their row on first access. */
+    private StoreSettings loadSettings(Store store) {
+        return storeSettingsRepository.findByStoreId(store.getId()).orElseGet(() -> {
+            StoreSettings s = new StoreSettings();
+            s.setTenantId(store.getTenantId());
+            s.setStoreId(store.getId());
+            return storeSettingsRepository.saveAndFlush(s);
+        });
+    }
+
+    private static StoreSettingsDto toSettingsDto(StoreSettings s) {
+        return new StoreSettingsDto(s.getStoreId(), s.getReceiptHeader(), s.getReceiptFooter(), s.getPharmacistName(),
+                s.getPharmacistRegistrationNumber(), s.getVersion());
+    }
+
     // ------------------------------------------------------------ helpers
+
+    private void requireWarehouses(UUID orgId) {
+        moduleAccess.requireFeature(orgId, "WAREHOUSES",
+                "Warehouses are turned off for this organization. Turn the feature on in Modules and features.");
+    }
+
+    private void requireBranches(UUID orgId) {
+        moduleAccess.requireFeature(orgId, "BRANCHES",
+                "Branches are turned off for this organization. Turn the feature on in Modules and features.");
+    }
 
     private void apply(Store store, Company company, StoreDetails d) {
         store.setName(d.name().trim());

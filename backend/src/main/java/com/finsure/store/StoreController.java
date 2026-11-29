@@ -5,6 +5,8 @@ import com.finsure.store.dto.StoreDtos.BranchDto;
 import com.finsure.store.dto.StoreDtos.BranchRequest;
 import com.finsure.store.dto.StoreDtos.CreateStoreRequest;
 import com.finsure.store.dto.StoreDtos.StoreDto;
+import com.finsure.store.dto.StoreDtos.StoreSettingsDto;
+import com.finsure.store.dto.StoreDtos.StoreSettingsRequest;
 import com.finsure.store.dto.StoreDtos.UpdateStoreRequest;
 import com.finsure.store.dto.StoreDtos.WarehouseDto;
 import com.finsure.store.dto.StoreDtos.WarehouseRequest;
@@ -58,6 +60,20 @@ public class StoreController {
     @PreAuthorize("@commonAuthorizationService.hasStorePermission(authentication, #storeId, 'STORE_MANAGE')")
     public ApiResponse<StoreDto> update(@PathVariable UUID storeId, @Valid @RequestBody UpdateStoreRequest request) {
         return ApiResponse.ok(storeService.update(storeId, request));
+    }
+
+    @Operation(summary = "Receipt and pharmacist details of the store")
+    @GetMapping("/{storeId}/settings")
+    @PreAuthorize("@commonAuthorizationService.hasStorePermission(authentication, #storeId, 'STORE_VIEW')")
+    public ApiResponse<StoreSettingsDto> settings(@PathVariable UUID storeId) {
+        return ApiResponse.ok(storeService.settings(storeId));
+    }
+
+    @PutMapping("/{storeId}/settings")
+    @PreAuthorize("@commonAuthorizationService.hasStorePermission(authentication, #storeId, 'STORE_MANAGE')")
+    public ApiResponse<StoreSettingsDto> updateSettings(@PathVariable UUID storeId,
+                                                        @Valid @RequestBody StoreSettingsRequest request) {
+        return ApiResponse.ok(storeService.updateSettings(storeId, request));
     }
 
     @GetMapping("/{storeId}/warehouses")

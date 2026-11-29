@@ -6,6 +6,7 @@ import { brand } from '@/app/theme';
 import { NAV_ITEMS } from './navigation';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useBusinessContext } from '@/context/BusinessContext';
+import { useAuth } from '@/context/AuthContext';
 
 export const SIDEBAR_WIDTH = 248;
 export const SIDEBAR_COLLAPSED_WIDTH = 72;
@@ -22,10 +23,12 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isMobi
   const location = useLocation();
   const { canAny, loading } = usePermissions();
   const { level } = useBusinessContext();
+  const { user } = useAuth();
   const width = isMobile ? SIDEBAR_WIDTH : collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH;
   const showLabels = isMobile || !collapsed;
 
   const items = NAV_ITEMS.filter((item) => {
+    if (item.platformAdminOnly) return !!user?.platformAdmin;
     if (item.orgLevelOnly && level !== 'ORGANIZATION') return false;
     return !item.anyOf || (!loading && canAny(...item.anyOf));
   });

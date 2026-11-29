@@ -12,6 +12,7 @@ import { DataTable } from '@/components/tables/DataTable';
 import { passwordField } from '@/validations/schemas';
 import { formatDateTime, fromNow } from '@/utils/format';
 import type { SessionInfo } from '@/types/api';
+import { PreferencesCard } from '@/features/configuration/PreferencesCard';
 
 export function ProfilePage() {
   const { user } = useAuth();
@@ -21,6 +22,7 @@ export function ProfilePage() {
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 6 }}><ProfileCard /></Grid>
         <Grid size={{ xs: 12, md: 6 }}><PasswordCard /></Grid>
+        <Grid size={12}><PreferencesCard /></Grid>
         <Grid size={12}><SessionsCard /></Grid>
       </Grid>
     </>

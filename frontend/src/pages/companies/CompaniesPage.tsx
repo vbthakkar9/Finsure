@@ -10,6 +10,7 @@ import { companyApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useFeatures } from '@/hooks/useFeatures';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/common/States';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -23,6 +24,7 @@ export function CompaniesPage() {
   const ctx = useBusinessContext();
   const navigate = useNavigate();
   const { can } = usePermissions();
+  const { isOn } = useFeatures();
   const [open, setOpen] = useState(false);
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ['companies', ctx.selection?.organizationId],
@@ -30,11 +32,17 @@ export function CompaniesPage() {
     enabled: ctx.ready,
   });
 
+  // With "Multiple companies" off, only an organization without an active company may add one.
+  const multiCompany = isOn('MULTI_COMPANY') || !(data ?? []).some((c) => c.status === 'ACTIVE');
+
   return (
     <>
       <PageHeader title="Companies" subtitle="Legal entities (PAN holders) with their GST registrations"
-        actions={ctx.level === 'ORGANIZATION' && can('COMPANY_MANAGE') &&
+        actions={ctx.level === 'ORGANIZATION' && can('COMPANY_MANAGE') && multiCompany &&
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>Add company</Button>} />
+      {ctx.level === 'ORGANIZATION' && can('COMPANY_MANAGE') && !multiCompany && (
+        <Alert severity="info" sx={{ mb: 2 }}>Multiple companies are turned off for this organization. Turn them on in Organization, Modules and features.</Alert>
+      )}
       {error ? <ErrorState error={error} onRetry={refetch} /> : isPending ? <TableSkeleton /> : data!.length === 0 ? (
         <EmptyState title="No companies" description="Companies you manage appear here." />
       ) : (

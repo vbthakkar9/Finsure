@@ -103,9 +103,9 @@ Rules:
 | `member` | organization members: list, detail, suspend/reactivate/remove, role assignments (Phase 2) |
 | `invitation` | invitations by email with an initial role; public preview/accept (Phase 2) |
 | `tenant`, `subscription` | SaaS tenants, plans, limits, module entitlements |
-| `organization`, `company`, `store`, `branch`, `warehouse` | business hierarchy |
+| `organization`, `company`, `store`, `branch`, `warehouse` | business hierarchy; `ModuleService` (module enablement within the plan, feature switches) and `ModuleAccess` (enablement checks used by authorization-adjacent services); store receipt profile and company profile settings |
 | `role`, `user` | custom roles and permission catalogue, role assignments, current-user context tree/permissions, profile self-service, platform admin bootstrap |
-| `configuration` | definitions, scoped values, inheritance resolver, validation, number sequences |
+| `configuration` | definitions, scoped values, inheritance resolver, validation, number sequences; administration views per level, inheritance chain, change history, optimistic conflict check (Phase 3) |
 | `onboarding` | owner registration and multi-store onboarding |
 | `dashboard` | owner dashboard |
 | `notification` | in-app notifications, templates, outbound sender abstraction |

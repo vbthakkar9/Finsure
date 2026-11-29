@@ -76,4 +76,17 @@ public final class StoreDtos {
     public record BranchDto(UUID id, UUID storeId, String code, String name, String addressLine1, String city,
                             String stateCode, String pincode, String status) {
     }
+
+    /** Store profile printed on receipts (not inherited). */
+    public record StoreSettingsDto(UUID storeId, String receiptHeader, String receiptFooter, String pharmacistName,
+                                   String pharmacistRegistrationNumber, long version) {
+    }
+
+    public record StoreSettingsRequest(
+            @Size(max = 500) String receiptHeader,
+            @Size(max = 500) String receiptFooter,
+            @Size(max = 150) String pharmacistName,
+            @Size(max = 100) String pharmacistRegistrationNumber,
+            @jakarta.validation.constraints.NotNull Long version) {
+    }
 }

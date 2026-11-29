@@ -183,9 +183,47 @@ export interface Organization {
 export interface ModuleInfo {
   code: string;
   name: string;
+  description: string | null;
   enabled: boolean;
+  /** false = planned module that cannot be enabled yet */
   available: boolean;
   core: boolean;
+  /** included in the tenant's subscription plan */
+  inPlan: boolean;
+}
+
+export interface FeatureInfo {
+  code: string;
+  moduleCode: string;
+  name: string;
+  description: string | null;
+  enabled: boolean;
+  defaultEnabled: boolean;
+  /** set explicitly by the organization (false = default applies) */
+  overridden: boolean;
+  moduleEnabled: boolean;
+}
+
+export interface StoreSettings {
+  storeId: string;
+  receiptHeader: string | null;
+  receiptFooter: string | null;
+  pharmacistName: string | null;
+  pharmacistRegistrationNumber: string | null;
+  version: number;
+}
+
+export interface CompanySettings {
+  companyId: string;
+  email: string | null;
+  phone: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  stateCode: string | null;
+  pincode: string | null;
+  invoiceTerms: string | null;
+  version: number;
 }
 
 export type ConfigScope = 'PLATFORM' | 'ORGANIZATION' | 'COMPANY' | 'STORE' | 'USER';
@@ -207,6 +245,56 @@ export interface EffectiveConfig {
   value: unknown;
   source: ConfigScope | null;
   sourceId: string | null;
+}
+
+/** A setting as seen at one explicit level of the configuration administration. */
+export interface ConfigAdminItem extends EffectiveConfig {
+  settableHere: boolean;
+  overriddenHere: boolean;
+  /** version of the override at this level; null = no override (send -1 as expectedVersion) */
+  version: number | null;
+  canEdit: boolean;
+}
+
+export interface ConfigScopeView {
+  scope: ConfigScope;
+  scopeId: string | null;
+  scopeName: string | null;
+  items: ConfigAdminItem[];
+}
+
+export interface ConfigChainLevel {
+  scope: ConfigScope;
+  scopeId: string | null;
+  scopeName: string | null;
+  allowed: boolean;
+  value: unknown;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  winner: boolean;
+}
+
+export interface ConfigChain {
+  key: string;
+  name: string;
+  defaultValue: unknown;
+  effectiveValue: unknown;
+  winner: ConfigScope | null;
+  levels: ConfigChainLevel[];
+}
+
+export interface ConfigHistoryEntry {
+  id: string;
+  at: string;
+  action: 'CONFIG_SET' | 'CONFIG_REMOVE';
+  key: string;
+  settingName: string | null;
+  scope: ConfigScope;
+  scopeId: string | null;
+  scopeName: string | null;
+  before: unknown;
+  after: unknown;
+  actorName: string | null;
 }
 
 export interface SubscriptionSummary {

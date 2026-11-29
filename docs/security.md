@@ -114,6 +114,27 @@ active membership (and is not a platform administrator), their sessions are revo
 applies the policy, ends the user's other sessions and keeps the current one; recorded as
 `PASSWORD_CHANGED` in `login_audit_logs`).
 
+### Modules, features and configuration (Phase 3)
+
+* **Module enablement** (`PUT /organizations/{id}/modules/{code}`) requires `MODULE_MANAGE` in that
+  organization (granted to OWNER and ORG_ADMIN). A module can only be enabled when it is available
+  and included in the tenant's current plan; core modules cannot be switched. The authorization
+  query already ignores permissions of modules that are not enabled, so disabling a module removes
+  its permissions on the next request (no cache). Its settings are hidden and cannot be written
+  (`MODULE_DISABLED`).
+* **Feature switches** (`MULTI_COMPANY`, `BRANCHES`, `WAREHOUSES`) are enforced in the services that
+  create or reactivate the affected records (`FEATURE_DISABLED`), including bulk onboarding. The UI
+  only hides the actions. A feature of a disabled module is off.
+* **Configuration administration** (`/configurations/view`, `/keys/{key}/chain`, `/history`) checks
+  `CONFIG_VIEW` at the explicitly requested organization, company or store via
+  `BusinessContextResolver` (ids from another tenant give 403); PLATFORM requires a platform
+  administrator; personal preferences are never part of these views. Writes still check the
+  setting's `required_permission` at the target level. `expectedVersion` (-1 = no override
+  existed) turns concurrent changes into 409 `CONFIG_CONFLICT`.
+* **Audit**: sensitive settings are always audited. Other settings are audited while
+  `audit.configuration_changes_enabled` resolves to true for the changed level; switching it is
+  itself sensitive and always recorded. Module and feature changes are always audited.
+
 ## Explicit exclusions (initial release, by requirement)
 
 | Excluded | How it is ensured |

@@ -46,6 +46,7 @@ public class OrganizationService {
     private final BusinessContextResolver contextResolver;
     private final AuditService auditService;
     private final JdbcTemplate jdbc;
+    private final ModuleService moduleService;
 
     /**
      * Creates an organization with its owner membership, OWNER role, profile and module
@@ -138,13 +139,7 @@ public class OrganizationService {
 
     @Transactional(readOnly = true)
     public List<ModuleDto> modules(UUID orgId) {
-        return jdbc.query("""
-                        SELECT md.code, md.name, md.is_available, md.is_core, COALESCE(om.enabled, FALSE) OR md.is_core AS enabled
-                        FROM module_definitions md
-                        LEFT JOIN organization_modules om ON om.module_code = md.code AND om.organization_id = ?
-                        ORDER BY md.display_order""",
-                (rs, i) -> new ModuleDto(rs.getString("code"), rs.getString("name"), rs.getBoolean("enabled"),
-                        rs.getBoolean("is_available"), rs.getBoolean("is_core")), orgId);
+        return moduleService.modules(orgId);
     }
 
     private Organization load(UUID orgId) {

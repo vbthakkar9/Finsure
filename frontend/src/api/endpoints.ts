@@ -2,7 +2,13 @@ import { api } from './client';
 import type {
   Branch,
   Company,
+  CompanySettings,
+  ConfigChain,
+  ConfigHistoryEntry,
   ConfigScope,
+  ConfigScopeView,
+  FeatureInfo,
+  StoreSettings,
   EffectiveConfig,
   EffectivePermissions,
   GstRegistration,
@@ -122,12 +128,40 @@ export const dashboardApi = {
   owner: () => api.get<OwnerDashboard>('/dashboard/owner'),
 };
 
+const configPath = (scope: ConfigScope, scopeId: string | null, key: string) =>
+  `/configurations/${scope}/${scope === 'PLATFORM' ? 'platform' : scopeId}/${encodeURIComponent(key)}`;
+const scopeParams = (scope: ConfigScope, scopeId: string | null) =>
+  scope === 'PLATFORM' ? { scope } : { scope, scopeId: scopeId ?? '' };
+
 export const configApi = {
   effective: () => api.get<EffectiveConfig[]>('/configurations/effective'),
-  set: (scope: ConfigScope, scopeId: string, key: string, value: unknown) =>
-    api.put(`/configurations/${scope}/${scope === 'PLATFORM' ? 'platform' : scopeId}/${encodeURIComponent(key)}`, { value }),
-  remove: (scope: ConfigScope, scopeId: string, key: string) =>
-    api.delete(`/configurations/${scope}/${scope === 'PLATFORM' ? 'platform' : scopeId}/${encodeURIComponent(key)}`),
+  /** expectedVersion: version of the override at this level as read, -1 when none existed. */
+  set: (scope: ConfigScope, scopeId: string | null, key: string, value: unknown, expectedVersion?: number) =>
+    api.put(configPath(scope, scopeId, key), { value, expectedVersion }),
+  remove: (scope: ConfigScope, scopeId: string | null, key: string, expectedVersion?: number) =>
+    api.delete(configPath(scope, scopeId, key), { params: expectedVersion != null ? { expectedVersion } : undefined }),
+  view: (scope: ConfigScope, scopeId: string | null) =>
+    api.get<ConfigScopeView>('/configurations/view', { params: scopeParams(scope, scopeId) }),
+  chain: (scope: ConfigScope, scopeId: string | null, key: string) =>
+    api.get<ConfigChain>(`/configurations/keys/${encodeURIComponent(key)}/chain`, { params: scopeParams(scope, scopeId) }),
+  history: (scope: ConfigScope, scopeId: string | null, key?: string) =>
+    api.get<ConfigHistoryEntry[]>('/configurations/history', { params: { ...scopeParams(scope, scopeId), key } }),
+};
+
+export const moduleApi = {
+  list: (orgId: string) => api.get<ModuleInfo[]>(`/organizations/${orgId}/modules`),
+  set: (orgId: string, code: string, enabled: boolean) => api.put<ModuleInfo>(`/organizations/${orgId}/modules/${code}`, { enabled }),
+  features: (orgId: string) => api.get<FeatureInfo[]>(`/organizations/${orgId}/features`),
+  setFeature: (orgId: string, code: string, enabled: boolean) =>
+    api.put<FeatureInfo>(`/organizations/${orgId}/features/${code}`, { enabled }),
+};
+
+export const profileSettingsApi = {
+  store: (storeId: string) => api.get<StoreSettings>(`/stores/${storeId}/settings`),
+  updateStore: (storeId: string, body: Omit<StoreSettings, 'storeId'>) => api.put<StoreSettings>(`/stores/${storeId}/settings`, body),
+  company: (companyId: string) => api.get<CompanySettings>(`/companies/${companyId}/settings`),
+  updateCompany: (companyId: string, body: Omit<CompanySettings, 'companyId'>) =>
+    api.put<CompanySettings>(`/companies/${companyId}/settings`, body),
 };
 
 export const notificationApi = {

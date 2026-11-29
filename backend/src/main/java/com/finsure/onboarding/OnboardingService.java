@@ -21,6 +21,7 @@ import com.finsure.onboarding.dto.OnboardingDtos.OnboardingStatus;
 import com.finsure.onboarding.dto.OnboardingDtos.Step;
 import com.finsure.onboarding.dto.OnboardingDtos.StoreItem;
 import com.finsure.onboarding.dto.RegisterOwnerRequest;
+import com.finsure.organization.ModuleAccess;
 import com.finsure.organization.OrganizationService;
 import com.finsure.organization.entity.Organization;
 import com.finsure.security.authentication.AuthService;
@@ -85,6 +86,7 @@ public class OnboardingService {
     private final AuditService auditService;
     private final TransactionTemplate transactionTemplate;
     private final JdbcTemplate jdbc;
+    private final ModuleAccess moduleAccess;
 
     public MeResponse registerOwner(RegisterOwnerRequest request, HttpServletRequest httpRequest) {
         passwordPolicy.validate(request.password());
@@ -151,6 +153,9 @@ public class OnboardingService {
                 .map(i -> i.newCompany().name().trim().toLowerCase(Locale.ROOT)).distinct().count();
         if (newCompanyCount > 0) {
             authorizationService.require(ctx, "COMPANY_MANAGE");
+            // Registration always creates the first company, so any new company here is an additional one.
+            moduleAccess.requireFeature(ctx.organizationId(), "MULTI_COMPANY",
+                    "Multiple companies are turned off for this organization. Add the stores to the existing company.");
             subscriptionService.assertCanAddCompanies(ctx.tenantId(), (int) newCompanyCount);
         }
         subscriptionService.assertCanAddStores(ctx.tenantId(), request.stores().size());

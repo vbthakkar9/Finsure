@@ -10,6 +10,7 @@ import { companyApi, storeApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useFeatures } from '@/hooks/useFeatures';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/common/States';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -64,6 +65,7 @@ export function StoresPage() {
 }
 
 function CreateStoreDialog({ onClose, defaultCompanyId }: { onClose: () => void; defaultCompanyId?: string }) {
+  const { isOn } = useFeatures();
   const queryClient = useQueryClient();
   const ctx = useBusinessContext();
   const { enqueueSnackbar } = useSnackbar();
@@ -98,7 +100,7 @@ function CreateStoreDialog({ onClose, defaultCompanyId }: { onClose: () => void;
             <TextField select label="Company" value={selectedCompany} onChange={(e) => setCompanyId(e.target.value)} required>
               {(companies.data ?? []).map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
             </TextField>
-            <StoreFormFields control={control} gstRegistrations={gst.data} />
+            <StoreFormFields control={control} gstRegistrations={gst.data} showWarehouse={isOn('WAREHOUSES')} />
           </Stack>
         </DialogContent>
         <DialogActions>

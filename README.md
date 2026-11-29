@@ -62,4 +62,5 @@ Override the connection with `FINSURE_TEST_DB_URL`, `FINSURE_TEST_DB_USERNAME` a
 * [HMS integration](docs/hms-integration.md): extension points for the hospital modules
 * [Phase 1 report](docs/phase-1-report.md): what is implemented, test results, known issues
 * [Phase 2 plan](docs/phase-2-plan.md) and [Phase 2 report](docs/phase-2-report.md): users, invitations, roles, permissions, store assignments (super admin deferred)
+* [Phase 3 plan](docs/phase-3-plan.md) and [Phase 3 report](docs/phase-3-report.md): configuration administration, inheritance chain and history, module enablement and feature switches
 * Deployment: [Linux](deploy/linux/INSTALL.md) · [Windows](deploy/windows/INSTALL.md)

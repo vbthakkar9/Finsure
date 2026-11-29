@@ -4,10 +4,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link as RouterLink, useParams } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import { z } from 'zod';
-import { branchWarehouseApi, companyApi, storeApi } from '@/api/endpoints';
+import { branchWarehouseApi, companyApi, profileSettingsApi, storeApi } from '@/api/endpoints';
+import { useFeatures } from '@/hooks/useFeatures';
 import { errorMessage } from '@/api/client';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { useStorePermissions } from '@/hooks/usePermissions';
@@ -38,10 +39,12 @@ export function StoreDetailPage() {
         <Tab label="Details" />
         <Tab label="Warehouses" />
         <Tab label="Branches" />
+        <Tab label="Receipt" />
       </Tabs>
       {tab === 0 && <StoreEditForm store={store} />}
       {tab === 1 && <WarehousesPanel store={store} />}
       {tab === 2 && <BranchesPanel store={store} />}
+      {tab === 3 && <ReceiptPanel store={store} />}
     </>
   );
 }
@@ -61,6 +64,7 @@ function StoreEditForm({ store }: { store: Store }) {
   const { enqueueSnackbar } = useSnackbar();
   const [status, setStatus] = useState(store.status);
   const [confirm, setConfirm] = useState<StoreDetailsForm | null>(null);
+  const { isOn } = useFeatures();
   const gst = useQuery({ queryKey: ['gst', store.companyId], queryFn: () => companyApi.gstRegistrations(store.companyId), retry: false });
   const { control, handleSubmit, reset, formState } = useForm<StoreDetailsForm>({ resolver: zodResolver(storeDetailsSchema), defaultValues: toForm(store) });
   useEffect(() => { reset(toForm(store)); setStatus(store.status); }, [store, reset]);
@@ -89,7 +93,8 @@ function StoreEditForm({ store }: { store: Store }) {
         <form onSubmit={submit} noValidate>
           <Stack spacing={2} sx={{ maxWidth: 760 }}>
             {mutation.error && <Alert severity="error">{errorMessage(mutation.error)}</Alert>}
-            <StoreFormFields control={control} gstRegistrations={gst.data} />
+            {/* With warehouses turned off for the organization, the switch is only offered to turn it off. */}
+            <StoreFormFields control={control} gstRegistrations={gst.data} showWarehouse={isOn('WAREHOUSES') || store.warehouseEnabled} />
             <TextField select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} sx={{ maxWidth: 240 }}>
               <MenuItem value="ACTIVE">Active</MenuItem>
               <MenuItem value="INACTIVE">Inactive</MenuItem>
@@ -123,6 +128,7 @@ function WarehousesPanel({ store }: { store: Store }) {
   const { enqueueSnackbar } = useSnackbar();
   const { can } = useStorePermissions(store.id);
   const canManage = can('WAREHOUSE_MANAGE');
+  const featureOn = useFeatures().isOn('WAREHOUSES');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Warehouse | null>(null);
   const [deactivating, setDeactivating] = useState<Warehouse | null>(null);
@@ -143,8 +149,9 @@ function WarehousesPanel({ store }: { store: Store }) {
     <Card>
       <CardHeader title="Warehouses" titleTypographyProps={{ variant: 'h6' }}
         subheader={store.warehouseEnabled ? 'Stock locations under this store' : 'Warehouse support is off: the store itself holds the stock. Enable it in Details.'}
-        action={store.warehouseEnabled && canManage && <Button startIcon={<AddIcon />} onClick={() => setOpen(true)}>Add warehouse</Button>} />
+        action={featureOn && store.warehouseEnabled && canManage && <Button startIcon={<AddIcon />} onClick={() => setOpen(true)}>Add warehouse</Button>} />
       <CardContent>
+        {!featureOn && <FeatureOffNotice what="Warehouses" />}
         {isPending ? <TableSkeleton rows={2} /> : (
           <DataTable<Warehouse> rows={data ?? []} rowKey={(w) => w.id} emptyMessage="No warehouses"
             columns={[
@@ -159,7 +166,7 @@ function WarehousesPanel({ store }: { store: Store }) {
                     <Button size="small" onClick={() => setEditing(w)}>Edit</Button>
                     {w.status === 'ACTIVE' && !w.defaultWarehouse && <Button size="small" onClick={() => action.mutate({ w, op: 'default' })} disabled={action.isPending}>Make default</Button>}
                     {w.status === 'ACTIVE' && !w.defaultWarehouse && <Button size="small" color="warning" onClick={() => setDeactivating(w)}>Deactivate</Button>}
-                    {w.status === 'INACTIVE' && <Button size="small" onClick={() => action.mutate({ w, op: 'activate' })} disabled={action.isPending}>Activate</Button>}
+                    {w.status === 'INACTIVE' && featureOn && <Button size="small" onClick={() => action.mutate({ w, op: 'activate' })} disabled={action.isPending}>Activate</Button>}
                   </Stack>
                 ),
               },
@@ -185,6 +192,7 @@ function BranchesPanel({ store }: { store: Store }) {
   const { enqueueSnackbar } = useSnackbar();
   const { can } = useStorePermissions(store.id);
   const canManage = can('BRANCH_MANAGE');
+  const featureOn = useFeatures().isOn('BRANCHES');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Branch | null>(null);
   const { data, isPending, error } = useQuery({ queryKey: ['branches', store.id], queryFn: () => storeApi.branches(store.id) });
@@ -200,8 +208,9 @@ function BranchesPanel({ store }: { store: Store }) {
   return (
     <Card>
       <CardHeader title="Branches" titleTypographyProps={{ variant: 'h6' }} subheader="Optional counters or satellite outlets of this store"
-        action={canManage && <Button startIcon={<AddIcon />} onClick={() => setOpen(true)}>Add branch</Button>} />
+        action={canManage && featureOn && <Button startIcon={<AddIcon />} onClick={() => setOpen(true)}>Add branch</Button>} />
       <CardContent>
+        {!featureOn && <FeatureOffNotice what="Branches" />}
         {isPending ? <TableSkeleton rows={2} /> : (
           <DataTable<Branch> rows={data ?? []} rowKey={(b) => b.id} emptyMessage="No branches. Branches are optional."
             columns={[
@@ -214,9 +223,11 @@ function BranchesPanel({ store }: { store: Store }) {
                 render: (b) => canManage && (
                   <Stack direction="row" spacing={1} justifyContent="flex-end">
                     <Button size="small" onClick={() => setEditing(b)}>Edit</Button>
-                    <Button size="small" color={b.status === 'ACTIVE' ? 'warning' : 'primary'} onClick={() => toggle.mutate(b)} disabled={toggle.isPending}>
-                      {b.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                    </Button>
+                    {(b.status === 'ACTIVE' || featureOn) && (
+                      <Button size="small" color={b.status === 'ACTIVE' ? 'warning' : 'primary'} onClick={() => toggle.mutate(b)} disabled={toggle.isPending}>
+                        {b.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                      </Button>
+                    )}
                   </Stack>
                 ),
               },
@@ -231,6 +242,71 @@ function BranchesPanel({ store }: { store: Store }) {
     </Card>
   );
 }
+
+function FeatureOffNotice({ what }: { what: string }) {
+  return (
+    <Alert severity="info" sx={{ mb: 2 }} action={<Button color="inherit" size="small" component={RouterLink} to="/organization">Modules and features</Button>}>
+      {what} are turned off for this organization. Existing records are kept; new ones cannot be added.
+    </Alert>
+  );
+}
+
+function ReceiptPanel({ store }: { store: Store }) {
+  const queryClient = useQueryClient();
+  const { enqueueSnackbar } = useSnackbar();
+  const { can } = useStorePermissions(store.id);
+  const canManage = can('STORE_MANAGE');
+  const { data, isPending, error, refetch } = useQuery({ queryKey: ['store-settings', store.id], queryFn: () => profileSettingsApi.store(store.id) });
+  const { control, handleSubmit, reset, formState } = useForm<ReceiptForm>({ resolver: zodResolver(receiptSchema), defaultValues: EMPTY_RECEIPT });
+  useEffect(() => {
+    if (data) reset({
+      receiptHeader: data.receiptHeader ?? '', receiptFooter: data.receiptFooter ?? '',
+      pharmacistName: data.pharmacistName ?? '', pharmacistRegistrationNumber: data.pharmacistRegistrationNumber ?? '',
+    });
+  }, [data, reset]);
+  const mutation = useMutation({
+    mutationFn: (v: ReceiptForm) => profileSettingsApi.updateStore(store.id, {
+      receiptHeader: v.receiptHeader || null, receiptFooter: v.receiptFooter || null,
+      pharmacistName: v.pharmacistName || null, pharmacistRegistrationNumber: v.pharmacistRegistrationNumber || null,
+      version: data!.version,
+    }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['store-settings', store.id], updated);
+      enqueueSnackbar('Receipt details saved', { variant: 'success' });
+    },
+  });
+  if (error) return <ErrorState error={error} onRetry={refetch} />;
+  if (isPending) return <TableSkeleton rows={3} />;
+  return (
+    <Card>
+      <CardHeader title="Receipt and pharmacist" titleTypographyProps={{ variant: 'h6' }}
+        subheader="Printed on this store's receipts. These details belong to the store and are not inherited." />
+      <CardContent>
+        <form onSubmit={handleSubmit((v) => mutation.mutate(v))} noValidate>
+          <Stack spacing={2} sx={{ maxWidth: 760 }}>
+            {mutation.error && <Alert severity="error">{errorMessage(mutation.error)}</Alert>}
+            <FormTextField control={control} name="receiptHeader" label="Receipt header" multiline minRows={2} disabled={!canManage} />
+            <FormTextField control={control} name="receiptFooter" label="Receipt footer" multiline minRows={2} disabled={!canManage} />
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              <FormTextField control={control} name="pharmacistName" label="Registered pharmacist" disabled={!canManage} />
+              <FormTextField control={control} name="pharmacistRegistrationNumber" label="Pharmacist registration no." disabled={!canManage} />
+            </Stack>
+            {canManage && <Box><Button type="submit" variant="contained" disabled={!formState.isDirty || mutation.isPending}>Save</Button></Box>}
+          </Stack>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+const receiptSchema = z.object({
+  receiptHeader: z.string().max(500),
+  receiptFooter: z.string().max(500),
+  pharmacistName: z.string().max(150),
+  pharmacistRegistrationNumber: z.string().max(100),
+});
+type ReceiptForm = z.infer<typeof receiptSchema>;
+const EMPTY_RECEIPT: ReceiptForm = { receiptHeader: '', receiptFooter: '', pharmacistName: '', pharmacistRegistrationNumber: '' };
 
 function CodeNameDialog({ title, successMessage, showState, onClose, save, invalidateKey, initial }: {
   title: string; successMessage: string; showState: boolean; onClose: () => void; save: (v: CodeNameForm) => Promise<unknown>;

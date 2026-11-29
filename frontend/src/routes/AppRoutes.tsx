@@ -20,6 +20,7 @@ import { UserDetailPage } from '@/pages/users/UserDetailPage';
 import { RolesPage } from '@/pages/roles/RolesPage';
 import { RoleDetailPage } from '@/pages/roles/RoleDetailPage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
+import { PlatformSettingsPage } from '@/pages/platform/PlatformSettingsPage';
 
 export function AppRoutes() {
   return (
@@ -50,6 +51,7 @@ export function AppRoutes() {
           <Route path="roles" element={<RolesPage />} />
           <Route path="roles/:roleId" element={<RoleDetailPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="platform/settings" element={<PlatformSettingsPage />} />
           <Route path="404" element={<NotFoundPage />} />
           <Route path="*" element={<Navigate to="/404" replace />} />
         </Route>

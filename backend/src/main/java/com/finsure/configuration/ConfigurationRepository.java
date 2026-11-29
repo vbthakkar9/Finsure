@@ -108,6 +108,83 @@ public class ConfigurationRepository {
         jdbc.update("DELETE FROM configuration_values WHERE id = :id", new MapSqlParameterSource("id", valueId));
     }
 
+    /** Display names of users (full name, else email). */
+    public java.util.Map<UUID, String> userNames(java.util.Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<UUID, String> names = new java.util.HashMap<>();
+        jdbc.query("""
+                        SELECT u.id, COALESCE(p.full_name, u.email) AS name FROM users u
+                        LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id IN (:ids)""",
+                new MapSqlParameterSource("ids", ids),
+                rs -> {
+                    names.put(rs.getObject("id", UUID.class), rs.getString("name"));
+                });
+        return names;
+    }
+
+    /** Name of an organization, company or store (null for platform). */
+    public String scopeName(ConfigScope scope, UUID id) {
+        String table = switch (scope) {
+            case ORGANIZATION -> "organizations";
+            case COMPANY -> "companies";
+            case STORE -> "stores";
+            default -> null;
+        };
+        if (table == null || id == null) {
+            return null;
+        }
+        return jdbc.query("SELECT name FROM " + table + " WHERE id = :id", new MapSqlParameterSource("id", id),
+                (rs, i) -> rs.getString("name")).stream().findFirst().orElse(null);
+    }
+
+    /** A level of the history filter: scope and id (id null for PLATFORM). */
+    public record ScopeRef(ConfigScope scope, UUID id) {
+    }
+
+    /** Configuration change audit rows for the given levels, newest first. */
+    public List<HistoryRow> history(List<ScopeRef> levels, String key, int limit, int offset) {
+        if (levels.isEmpty()) {
+            return List.of();
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource().addValue("limit", limit).addValue("offset", offset);
+        List<String> clauses = new ArrayList<>();
+        for (int i = 0; i < levels.size(); i++) {
+            ScopeRef ref = levels.get(i);
+            if (ref.scope() == ConfigScope.PLATFORM) {
+                clauses.add("(a.details->>'scope' = 'PLATFORM' AND a.tenant_id IS NULL)");
+            } else {
+                clauses.add("(a.details->>'scope' = :s" + i + " AND a.details->>'scopeId' = :id" + i + ")");
+                params.addValue("s" + i, ref.scope().name()).addValue("id" + i, ref.id().toString());
+            }
+        }
+        String keyClause = "";
+        if (key != null) {
+            keyClause = " AND a.details->>'key' = :key";
+            params.addValue("key", key);
+        }
+        return jdbc.query("""
+                        SELECT a.id, a.created_at, a.action, a.details->>'key' AS config_key, a.details->>'scope' AS scope,
+                               a.details->>'scopeId' AS scope_id, a.before_data::text AS before_data,
+                               a.after_data::text AS after_data, COALESCE(p.full_name, u.email) AS actor
+                        FROM audit_logs a
+                        LEFT JOIN users u ON u.id = a.actor_user_id
+                        LEFT JOIN user_profiles p ON p.user_id = a.actor_user_id
+                        WHERE a.category = 'CONFIGURATION' AND a.entity_type = 'configuration_value'
+                          AND (""" + String.join(" OR ", clauses) + ")" + keyClause
+                        + " ORDER BY a.created_at DESC, a.id LIMIT :limit OFFSET :offset",
+                params,
+                (rs, i) -> new HistoryRow(rs.getObject("id", UUID.class), rs.getTimestamp("created_at").toInstant(),
+                        rs.getString("action"), rs.getString("config_key"), ConfigScope.valueOf(rs.getString("scope")),
+                        rs.getString("scope_id") == null ? null : UUID.fromString(rs.getString("scope_id")),
+                        parse(rs.getString("before_data")), parse(rs.getString("after_data")), rs.getString("actor")));
+    }
+
+    public record HistoryRow(UUID id, java.time.Instant at, String action, String key, ConfigScope scope, UUID scopeId,
+                             JsonNode before, JsonNode after, String actorName) {
+    }
+
     private static void addClause(List<String> clauses, MapSqlParameterSource params, String scope, UUID id) {
         if (id != null) {
             String p = scope.toLowerCase() + "Id";

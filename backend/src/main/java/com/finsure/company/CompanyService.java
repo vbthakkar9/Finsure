@@ -11,6 +11,8 @@ import com.finsure.authorization.ScopeType;
 import com.finsure.common.exception.BusinessException;
 import com.finsure.common.validation.IndianTaxIds;
 import com.finsure.company.dto.CompanyDtos.CompanyDto;
+import com.finsure.company.dto.CompanyDtos.CompanySettingsDto;
+import com.finsure.company.dto.CompanyDtos.CompanySettingsRequest;
 import com.finsure.company.dto.CompanyDtos.CreateCompanyRequest;
 import com.finsure.company.dto.CompanyDtos.GstRegistrationDto;
 import com.finsure.company.dto.CompanyDtos.GstRegistrationRequest;
@@ -22,6 +24,7 @@ import com.finsure.company.mapper.CompanyMapper;
 import com.finsure.company.repository.CompanyGstRegistrationRepository;
 import com.finsure.company.repository.CompanyRepository;
 import com.finsure.company.repository.CompanySettingsRepository;
+import com.finsure.organization.ModuleAccess;
 import com.finsure.security.principal.SecurityUtils;
 import com.finsure.subscription.SubscriptionService;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +51,7 @@ public class CompanyService {
     private final BusinessContextResolver contextResolver;
     private final SubscriptionService subscriptionService;
     private final AuditService auditService;
+    private final ModuleAccess moduleAccess;
 
     /** Companies of the selected organization the user can fully access. */
     @Transactional(readOnly = true)
@@ -65,6 +69,12 @@ public class CompanyService {
     public CompanyDto create(CreateCompanyRequest request) {
         AuthorizedContext ctx = contextResolver.resolveOrganization(SecurityUtils.currentUserId());
         authorizationService.require(ctx, "COMPANY_MANAGE");
+        boolean hasActiveCompany = companyRepository.findByOrganizationIdOrderByName(ctx.organizationId()).stream()
+                .anyMatch(c -> "ACTIVE".equals(c.getStatus()));
+        if (hasActiveCompany) {
+            moduleAccess.requireFeature(ctx.organizationId(), "MULTI_COMPANY",
+                    "Multiple companies are turned off for this organization. Turn the feature on in Modules and features.");
+        }
         subscriptionService.assertCanAddCompanies(ctx.tenantId(), 1);
         return mapper.toDto(createInternal(ctx.tenantId(), ctx.organizationId(), request));
     }
@@ -131,6 +141,15 @@ public class CompanyService {
                 && companyRepository.existsByOrganizationIdAndNameIgnoreCase(company.getOrganizationId(), name)) {
             throw BusinessException.conflict("COMPANY_EXISTS", "A company named '" + name + "' already exists");
         }
+        if ("ACTIVE".equals(request.status()) && !"ACTIVE".equals(company.getStatus())) {
+            UUID id = company.getId();
+            boolean otherActive = companyRepository.findByOrganizationIdOrderByName(company.getOrganizationId()).stream()
+                    .anyMatch(c -> !c.getId().equals(id) && "ACTIVE".equals(c.getStatus()));
+            if (otherActive) {
+                moduleAccess.requireFeature(company.getOrganizationId(), "MULTI_COMPANY",
+                        "Multiple companies are turned off for this organization. Turn the feature on in Modules and features.");
+            }
+        }
         company.setName(name);
         company.setLegalName(request.legalName());
         company.setPan(StringUtils.hasText(request.pan()) ? IndianTaxIds.normalize(request.pan()) : null);
@@ -189,6 +208,52 @@ public class CompanyService {
                 .entityType("company_gst_registration").entityId(reg.getId())
                 .details(Map.of("gstin", gstin)).build());
         return reg;
+    }
+
+    @Transactional
+    public CompanySettingsDto settings(UUID companyId) {
+        return toSettingsDto(loadSettings(load(companyId)));
+    }
+
+    @Transactional
+    public CompanySettingsDto updateSettings(UUID companyId, CompanySettingsRequest request) {
+        Company company = load(companyId);
+        CompanySettings s = loadSettings(company);
+        if (!s.getVersion().equals(request.version())) {
+            throw new ObjectOptimisticLockingFailureException(CompanySettings.class, s.getId());
+        }
+        CompanySettingsDto before = toSettingsDto(s);
+        s.setEmail(trimToNull(request.email()));
+        s.setPhone(trimToNull(request.phone()));
+        s.setAddressLine1(trimToNull(request.addressLine1()));
+        s.setAddressLine2(trimToNull(request.addressLine2()));
+        s.setCity(trimToNull(request.city()));
+        s.setStateCode(trimToNull(request.stateCode()));
+        s.setPincode(trimToNull(request.pincode()));
+        s.setInvoiceTerms(trimToNull(request.invoiceTerms()));
+        CompanySettingsDto after = toSettingsDto(settingsRepository.saveAndFlush(s));
+        auditService.record(AuditEvent.builder().tenantId(company.getTenantId()).organizationId(company.getOrganizationId())
+                .companyId(companyId).category(AuditCategory.CONFIGURATION).action("COMPANY_SETTINGS_UPDATED")
+                .entityType("company_settings").entityId(s.getId()).before(before).after(after).build());
+        return after;
+    }
+
+    private CompanySettings loadSettings(Company company) {
+        return settingsRepository.findByCompanyId(company.getId()).orElseGet(() -> {
+            CompanySettings s = new CompanySettings();
+            s.setTenantId(company.getTenantId());
+            s.setCompanyId(company.getId());
+            return settingsRepository.saveAndFlush(s);
+        });
+    }
+
+    private static CompanySettingsDto toSettingsDto(CompanySettings s) {
+        return new CompanySettingsDto(s.getCompanyId(), s.getEmail(), s.getPhone(), s.getAddressLine1(),
+                s.getAddressLine2(), s.getCity(), s.getStateCode(), s.getPincode(), s.getInvoiceTerms(), s.getVersion());
+    }
+
+    private static String trimToNull(String v) {
+        return StringUtils.hasText(v) ? v.trim() : null;
     }
 
     /** Loads a company. Callers have authorized access via @PreAuthorize on the company id. */

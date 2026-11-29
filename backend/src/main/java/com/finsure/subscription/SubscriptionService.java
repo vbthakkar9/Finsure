@@ -48,6 +48,17 @@ public class SubscriptionService {
                 String.class, planId);
     }
 
+    /** Modules included in the tenant's current (active, trial or past-due) subscription plan. */
+    public List<String> tenantPlanModules(UUID tenantId) {
+        return jdbc.queryForList("""
+                        SELECT spm.module_code FROM tenant_subscriptions ts
+                        JOIN subscription_plan_modules spm ON spm.plan_id = ts.plan_id
+                        WHERE ts.tenant_id = ? AND ts.status IN ('TRIAL', 'ACTIVE', 'PAST_DUE')
+                          AND (ts.ends_at IS NULL OR ts.ends_at > now())
+                        ORDER BY spm.module_code""",
+                String.class, tenantId);
+    }
+
     public SubscriptionLimits limits(UUID tenantId) {
         List<SubscriptionLimits> rows = jdbc.query("""
                         SELECT COALESCE(ts.override_max_organizations, p.max_organizations) AS max_orgs,

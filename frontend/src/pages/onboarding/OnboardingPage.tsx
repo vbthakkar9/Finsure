@@ -13,6 +13,7 @@ import { companyApi, onboardingApi, type OnboardingStoreItem } from '@/api/endpo
 import { errorMessage } from '@/api/client';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useFeatures } from '@/hooks/useFeatures';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, TableSkeleton } from '@/components/common/States';
 import { FormSelect, FormTextField } from '@/components/forms/FormFields';
@@ -44,6 +45,7 @@ export function OnboardingPage() {
   const ctx = useBusinessContext();
   const navigate = useNavigate();
   const { can } = usePermissions();
+  const { isOn } = useFeatures();
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const orgId = ctx.selection?.organizationId;
@@ -133,7 +135,7 @@ export function OnboardingPage() {
                       )}
                     </Stack>
                     <Stack spacing={2}>
-                      <CompanyChoice control={control} index={index} companies={companies.data ?? []} />
+                      <CompanyChoice control={control} index={index} companies={companies.data ?? []} allowNew={isOn('MULTI_COMPANY') || (companies.data ?? []).length === 0} />
                       {rows?.[index]?.companyChoice === NEW_COMPANY && (
                         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                           <FormTextField control={control} name={`stores.${index}.newCompanyName`} label="New company name" required
@@ -142,7 +144,7 @@ export function OnboardingPage() {
                             inputProps={{ style: { textTransform: 'uppercase' } }} />
                         </Stack>
                       )}
-                      <StoreFormFields control={control} prefix={`stores.${index}.store`} />
+                      <StoreFormFields control={control} prefix={`stores.${index}.store`} showWarehouse={isOn('WAREHOUSES')} />
                     </Stack>
                     {index < fields.length - 1 && <Divider sx={{ mt: 3 }} />}
                   </Box>
@@ -167,11 +169,11 @@ export function OnboardingPage() {
   );
 }
 
-function CompanyChoice({ control, index, companies }: {
-  control: Control<WizardForm>; index: number; companies: { id: string; name: string }[];
+function CompanyChoice({ control, index, companies, allowNew }: {
+  control: Control<WizardForm>; index: number; companies: { id: string; name: string }[]; allowNew: boolean;
 }) {
   return (
     <FormSelect control={control} name={`stores.${index}.companyChoice`} label="Company"
-      options={[...companies.map((c) => ({ value: c.id, label: c.name })), { value: NEW_COMPANY, label: '+ New company' }]} />
+      options={[...companies.map((c) => ({ value: c.id, label: c.name })), ...(allowNew ? [{ value: NEW_COMPANY, label: '+ New company' }] : [])]} />
   );
 }

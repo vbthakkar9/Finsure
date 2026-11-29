@@ -1,4 +1,5 @@
-import { Alert, Box, Button, Card, CardContent, CardHeader, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, CardHeader, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from '@mui/material';
+import { ModulesCard } from '@/features/configuration/ModulesCard';
 import AddIcon from '@mui/icons-material/Add';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -44,7 +45,6 @@ export function OrganizationPage() {
   const { enqueueSnackbar } = useSnackbar();
   const [createOpen, setCreateOpen] = useState(false);
   const org = useQuery({ queryKey: ['organization', orgId], queryFn: () => organizationApi.get(orgId), enabled: !!orgId });
-  const modules = useQuery({ queryKey: ['modules', orgId], queryFn: () => organizationApi.modules(orgId), enabled: !!orgId });
   const { control, handleSubmit, reset, formState } = useForm<OrgForm>({ resolver: zodResolver(orgSchema), defaultValues: toForm({} as Organization) });
   useEffect(() => { if (org.data) reset(toForm(org.data)); }, [org.data, reset]);
   const canManage = can('ORG_MANAGE');
@@ -64,7 +64,7 @@ export function OrganizationPage() {
 
   return (
     <>
-      <PageHeader title="Organization" subtitle="Profile and enabled modules"
+      <PageHeader title="Organization" subtitle="Profile, modules and optional features"
         actions={canManage && <Button startIcon={<AddIcon />} onClick={() => setCreateOpen(true)}>New organization</Button>} />
       <Stack spacing={3}>
         <Card>
@@ -96,17 +96,7 @@ export function OrganizationPage() {
             </form>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader title="Modules" titleTypographyProps={{ variant: 'h6' }} subheader="Modules are enabled by your subscription plan" />
-          <CardContent>
-            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-              {(modules.data ?? []).map((m) => (
-                <Chip key={m.code} label={m.available ? m.name : `${m.name} (planned)`}
-                  color={m.enabled ? 'primary' : 'default'} variant={m.enabled ? 'filled' : 'outlined'} />
-              ))}
-            </Stack>
-          </CardContent>
-        </Card>
+        <ModulesCard orgId={orgId} canManage={can('MODULE_MANAGE')} />
       </Stack>
       {createOpen && <CreateOrganizationDialog onClose={() => setCreateOpen(false)} />}
     </>
