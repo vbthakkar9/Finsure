@@ -1,7 +1,9 @@
 import { AppBar, Box, IconButton, Stack, Toolbar, useMediaQuery, useTheme } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import { SubscriptionBanner } from '@/components/layout/SubscriptionBanner';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { ContextSelector } from '@/components/layout/ContextSelector';
 import { GlobalSearch } from '@/components/layout/GlobalSearch';
@@ -27,6 +29,8 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
   const ctx = useBusinessContext();
+  const { user } = useAuth();
+  const location = useLocation();
 
   const toggle = () => {
     setCollapsed((c) => {
@@ -58,9 +62,15 @@ export function AppLayout() {
           {!ctx.ready ? (
             <TableSkeleton rows={6} />
           ) : ctx.tree.length === 0 ? (
-            <EmptyState title="No organization access" description="Your account is not a member of any active organization. Ask your administrator to invite you." />
+            // Platform administrators without an organization work in the console (My profile stays reachable).
+            user?.platformAdmin ? (location.pathname === '/profile' ? <Outlet /> : <Navigate to="/platform" replace />) : (
+              <EmptyState title="No organization access" description="Your account is not a member of any active organization. Ask your administrator to invite you." />
+            )
           ) : (
-            <Outlet />
+            <>
+              <SubscriptionBanner />
+              <Outlet />
+            </>
           )}
         </Box>
       </Box>

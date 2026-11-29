@@ -102,11 +102,12 @@ Rules:
 | `authorization` | `CommonAuthorizationService`, `BusinessContextResolver`, `AuthorizationRepository` (SQL), `RoleGrantPolicy` (scope rule, escalation and member-protection guards) |
 | `member` | organization members: list, detail, suspend/reactivate/remove, role assignments (Phase 2) |
 | `invitation` | invitations by email with an initial role; public preview/accept (Phase 2) |
-| `tenant`, `subscription` | SaaS tenants, plans, limits, module entitlements |
+| `tenant`, `subscription` | SaaS tenants, subscription periods (current period, read-only state), plan limits, module entitlements, renewal reminders (scheduled daily) |
 | `organization`, `company`, `store`, `branch`, `warehouse` | business hierarchy; `ModuleService` (module enablement within the plan, feature switches) and `ModuleAccess` (enablement checks used by authorization-adjacent services); store receipt profile and company profile settings |
 | `role`, `user` | custom roles and permission catalogue, role assignments, current-user context tree/permissions, profile self-service, platform admin bootstrap |
 | `configuration` | definitions, scoped values, inheritance resolver, validation, number sequences; administration views per level, inheritance chain, change history, optimistic conflict check (Phase 3) |
-| `onboarding` | owner registration and multi-store onboarding |
+| `onboarding` | multi-store onboarding of an existing organization |
+| `platform` | platform console (super admin): tenants, subscription periods and payments, plans, users and platform administrators, audit, dashboard (`/api/v1/platform/**`) |
 | `dashboard` | owner dashboard |
 | `notification` | in-app notifications, templates, outbound sender abstraction |
 | `audit` | append-only audit trail |

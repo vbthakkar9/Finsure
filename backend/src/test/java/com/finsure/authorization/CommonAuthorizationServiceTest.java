@@ -34,6 +34,8 @@ class CommonAuthorizationServiceTest {
     private BusinessContextResolver resolver;
     @Mock
     private AuditService auditService;
+    @Mock
+    private com.finsure.subscription.SubscriptionService subscriptionService;
 
     private CommonAuthorizationService service;
     private final UUID userId = UUID.randomUUID();
@@ -45,7 +47,8 @@ class CommonAuthorizationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CommonAuthorizationService(repository, resolver, auditService);
+        service = new CommonAuthorizationService(repository, resolver, auditService, subscriptionService);
+        org.mockito.Mockito.lenient().when(subscriptionService.isOrganizationActive(org.mockito.ArgumentMatchers.any())).thenReturn(true);
         auth = new FinsureAuthentication(new FinsurePrincipal(userId, "u@x.test", "sid"));
     }
 
@@ -110,5 +113,16 @@ class CommonAuthorizationServiceTest {
         AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, null, null);
         when(repository.hasPermission(userId, orgId, null, null, "COMPANY_MANAGE")).thenReturn(false);
         assertThatThrownBy(() -> service.require(ctx, "COMPANY_MANAGE")).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void deniedWritePermissionInReadOnlyTenantExplainsTheEndedSubscription() {
+        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, null, null);
+        when(repository.hasPermission(userId, orgId, null, null, "STORE_MANAGE")).thenReturn(false);
+        when(repository.isReadOnlyPermission("STORE_MANAGE")).thenReturn(false);
+        when(subscriptionService.isOrganizationActive(orgId)).thenReturn(false);
+        assertThatThrownBy(() -> service.require(ctx, "STORE_MANAGE"))
+                .isInstanceOf(com.finsure.common.exception.BusinessException.class)
+                .hasMessageContaining("read-only");
     }
 }

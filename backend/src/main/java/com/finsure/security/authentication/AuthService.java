@@ -82,8 +82,10 @@ public class AuthService {
                 client.ipAddress(), client.userAgent());
         sessionService.enforceConcurrentLimit(user.getId(), maxSessions, session.getId());
 
-        user.setLastLoginAt(Instant.now());
-        userRepository.save(user);
+        // Plain update without the entity version: simultaneous sign-ins of one account must not
+        // fail with an optimistic-locking conflict just for recording the time.
+        Instant now = Instant.now();
+        jdbc.update("UPDATE users SET last_login_at = ? WHERE id = ?", java.sql.Timestamp.from(now), user.getId());
         loginAuditService.record(user.getId(), user.getEmail(), LoginEventType.LOGIN_SUCCESS, null,
                 SessionService.handleOf(session.getId()), client.ipAddress(), client.userAgent());
         return session;

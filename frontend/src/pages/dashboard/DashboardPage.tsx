@@ -15,8 +15,9 @@ import { StatusChip } from '@/components/common/StatusChip';
 import { CardsSkeleton, ErrorState } from '@/components/common/States';
 import { DataTable } from '@/components/tables/DataTable';
 import { stateName } from '@/utils/indianStates';
-import { formatDate, fromNow, humanize, limitText } from '@/utils/format';
+import { fromNow, humanize, limitText } from '@/utils/format';
 import { brand } from '@/app/theme';
+import { lastDay } from '@/components/layout/SubscriptionBanner';
 import type { DashboardStoreRow } from '@/types/api';
 
 export function DashboardPage() {
@@ -85,12 +86,14 @@ export function DashboardPage() {
               <Card>
                 <CardHeader title="Subscription" titleTypographyProps={{ variant: 'h6' }}
                   action={<StatusChip status={data.subscription.status} />}
-                  subheader={`${data.subscription.planName}${data.subscription.endsAt ? ` · ends ${formatDate(data.subscription.endsAt)}` : ''}`} />
+                  subheader={data.subscription.planName
+                    ? `${data.subscription.planName}${data.subscription.endsAt ? ` · ${data.subscription.readOnly ? 'ended' : 'last day'} ${lastDay(data.subscription.endsAt)}` : ''}`
+                    : 'No subscription yet'} />
                 <CardContent>
                   <Stack spacing={2}>
-                    <Usage label="Stores" used={data.subscription.storesUsed} limit={data.subscription.limits.maxStores} />
-                    <Usage label="Companies" used={data.subscription.companiesUsed} limit={data.subscription.limits.maxCompanies} />
-                    <Usage label="Users" used={data.subscription.usersUsed} limit={data.subscription.limits.maxUsers} />
+                    <Usage label="Stores" used={data.subscription.storesUsed} limit={data.subscription.limits?.maxStores ?? null} />
+                    <Usage label="Companies" used={data.subscription.companiesUsed} limit={data.subscription.limits?.maxCompanies ?? null} />
+                    <Usage label="Users" used={data.subscription.usersUsed} limit={data.subscription.limits?.maxUsers ?? null} />
                   </Stack>
                 </CardContent>
               </Card>

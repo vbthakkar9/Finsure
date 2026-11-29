@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { createOwner, emailedLink } from './helpers';
 
 /**
  * Phase 2 journey: the owner invites a billing operator to one store → the operator accepts and
@@ -10,35 +9,12 @@ import { expect, test, type Page } from '@playwright/test';
  * Without a mail transport the backend writes invitation emails to its log, so the link is read
  * from there (FINSURE_LOG_FILE, default ../backend/logs/finsure.log when the JAR runs in backend/).
  */
-const LOG_FILE = process.env.FINSURE_LOG_FILE ?? resolve(process.cwd(), '../backend/logs/finsure.log');
-
-function invitationLink(email: string): string {
-  const log = readFileSync(LOG_FILE, 'utf8');
-  const at = log.lastIndexOf(`to=${email}`);
-  if (at < 0) throw new Error(`No invitation email for ${email} in ${LOG_FILE}`);
-  const match = /accept-invitation\?token=([A-Za-z0-9_-]+)/.exec(log.slice(at));
-  if (!match) throw new Error('No invitation link in the email');
-  return `/accept-invitation?token=${match[1]}`;
-}
-
-async function register(page: Page, email: string, business: string) {
-  await page.goto('/register');
-  await page.locator('input[name="fullName"]').fill('E2E Team Owner');
-  await page.getByLabel('Email').fill(email);
-  await page.locator('input[name="password"]').fill('Secret123');
-  await page.locator('input[name="confirmPassword"]').fill('Secret123');
-  await page.locator('input[name="businessName"]').fill(business);
-  await page.locator('input[name="storeName"]').fill('Team Main Store');
-  await page.locator('input[name="storeCity"]').fill('Pune');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-}
 
 test('owner invites a store operator, who sees only that store until suspended', async ({ page, browser }) => {
   const suffix = Date.now().toString(36);
   const ownerEmail = `e2e-team-owner-${suffix}@test.finsure.local`;
   const staffEmail = `e2e-team-staff-${suffix}@test.finsure.local`;
-  await register(page, ownerEmail, `E2E Team Pharma ${suffix}`);
+  await createOwner(page, { email: ownerEmail, business: `E2E Team Pharma ${suffix}`, ownerName: 'E2E Team Owner', storeName: 'Team Main Store', city: 'Pune' });
 
   // A second store the operator must not see.
   await page.getByRole('link', { name: 'Onboarding' }).click();
@@ -62,7 +38,7 @@ test('owner invites a store operator, who sees only that store until suspended',
   // Accept in a separate browser (no shared cookies).
   const staffContext = await browser.newContext();
   const staff = await staffContext.newPage();
-  await staff.goto(invitationLink(staffEmail));
+  await staff.goto(emailedLink(staffEmail, 'accept-invitation'));
   await expect(staff.getByRole('heading', { name: `Join E2E Team Pharma ${suffix}` })).toBeVisible();
   await staff.getByLabel('Full name').fill('E2E Operator');
   await staff.getByLabel('Choose a password').fill('Secret123');

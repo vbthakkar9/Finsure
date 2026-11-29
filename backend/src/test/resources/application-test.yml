@@ -13,6 +13,8 @@ spring:
 finsure:
   security:
     bcrypt-strength: 4
+  scheduling:
+    enabled: false
   frontend:
     base-url: http://localhost:5173
 

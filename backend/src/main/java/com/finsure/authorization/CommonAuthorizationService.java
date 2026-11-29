@@ -6,6 +6,7 @@ import com.finsure.audit.AuditOutcome;
 import com.finsure.audit.AuditService;
 import com.finsure.security.principal.FinsurePrincipal;
 import com.finsure.security.principal.SecurityUtils;
+import com.finsure.subscription.SubscriptionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -42,6 +43,7 @@ public class CommonAuthorizationService {
     private final AuthorizationRepository repository;
     private final BusinessContextResolver contextResolver;
     private final AuditService auditService;
+    private final SubscriptionService subscriptionService;
 
     // ------------------------------------------------------------------
     // Context taken from the request headers (validated)
@@ -177,6 +179,10 @@ public class CommonAuthorizationService {
         boolean allowed = repository.hasPermission(ctx.userId(), ctx.organizationId(), ctx.companyId(), ctx.storeId(), permission);
         if (!allowed && audit) {
             recordDenial(ctx, permission);
+            // Read-only mode: explain why a change is refused instead of a plain 403.
+            if (!repository.isReadOnlyPermission(permission) && !subscriptionService.isOrganizationActive(ctx.organizationId())) {
+                throw SubscriptionService.ended();
+            }
         }
         return allowed;
     }

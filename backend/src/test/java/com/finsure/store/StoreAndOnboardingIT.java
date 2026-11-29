@@ -169,13 +169,24 @@ class StoreAndOnboardingIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void duplicateRegistrationEmailIsRejected() throws Exception {
+    void existingOwnerAccountIsLinkedToASecondTenant() throws Exception {
         Owner owner = registerOwner("Duplicate Email Pharma");
-        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("fullName", "Someone", "email", owner.email().toUpperCase(),
-                                "password", PASSWORD, "businessName", "Copycat"))))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code", is("EMAIL_TAKEN")));
+        Map<String, Object> tenant = new HashMap<>();
+        tenant.put("businessName", "Second Business");
+        tenant.put("ownerEmail", owner.email().toUpperCase());
+        tenant.put("ownerFullName", "Ignored Name");
+        tenant.put("planId", testPlanId());
+        tenant.put("startDate", java.time.LocalDate.now().toString());
+        tenant.put("endDate", java.time.LocalDate.now().plusDays(30).toString());
+        mvc.perform(post("/api/v1/platform/tenants").cookie(platformAdmin()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(tenant)))
+                .andExpect(status().isCreated());
+        // Same account, now owner of two organizations; no second user was created.
+        Integer users = jdbc.queryForObject("SELECT count(*) FROM users WHERE lower(email) = lower(?)", Integer.class, owner.email());
+        assertThat(users).isEqualTo(1);
+        mvc.perform(get("/api/v1/auth/me").cookie(owner.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.organizations.length()", is(2)));
     }
 
     @Test

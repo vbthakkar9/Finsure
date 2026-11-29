@@ -2,8 +2,7 @@ package com.finsure.security.authentication;
 
 import com.finsure.common.api.ApiResponse;
 import com.finsure.common.exception.BusinessException;
-import com.finsure.onboarding.OnboardingService;
-import com.finsure.onboarding.dto.RegisterOwnerRequest;
+import com.finsure.common.web.ClientInfo;
 import com.finsure.security.authentication.dto.AuthDtos.ForgotPasswordRequest;
 import com.finsure.security.authentication.dto.AuthDtos.LoginRequest;
 import com.finsure.security.authentication.dto.AuthDtos.MeResponse;
@@ -17,6 +16,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -25,7 +26,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -39,7 +39,7 @@ public class AuthController {
     private final AuthService authService;
     private final PasswordResetService passwordResetService;
     private final SessionService sessionService;
-    private final OnboardingService onboardingService;
+    private final AccountSetupService accountSetupService;
 
     @Operation(summary = "Log in. Creates a server-side session and sets the session cookie.")
     @PostMapping("/login")
@@ -47,11 +47,27 @@ public class AuthController {
         return ApiResponse.ok(authService.login(request, httpRequest));
     }
 
-    @Operation(summary = "Register a new owner with organization, company and first store, then log in")
-    @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<MeResponse> register(@Valid @RequestBody RegisterOwnerRequest request, HttpServletRequest httpRequest) {
-        return ApiResponse.ok(onboardingService.registerOwner(request, httpRequest));
+    @Operation(summary = "Account setup link: whose account it is (token in the body)")
+    @PostMapping("/account-setup/preview")
+    public ApiResponse<AccountSetupService.SetupPreview> accountSetupPreview(@Valid @RequestBody AccountSetupPreviewRequest request) {
+        return ApiResponse.ok(accountSetupService.preview(request.token()));
+    }
+
+    @Operation(summary = "Choose the password of an account created by a platform administrator, then sign in")
+    @PostMapping("/account-setup/complete")
+    public ApiResponse<MeResponse> accountSetupComplete(@Valid @RequestBody AccountSetupRequest request,
+                                                        HttpServletRequest httpRequest) {
+        var user = accountSetupService.complete(request.token(), request.fullName(), request.password());
+        // The account was activated in its own committed transaction; the session starts afterwards.
+        authService.startSession(user, httpRequest, ClientInfo.from(httpRequest));
+        return ApiResponse.ok(authService.me(user.getId()));
+    }
+
+    public record AccountSetupPreviewRequest(@NotBlank @Size(max = 200) String token) {
+    }
+
+    public record AccountSetupRequest(@NotBlank @Size(max = 200) String token, @Size(max = 150) String fullName,
+                                      @NotBlank @Size(max = 128) String password) {
     }
 
     @Operation(summary = "Log out and invalidate the current session")

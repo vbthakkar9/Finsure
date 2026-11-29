@@ -67,7 +67,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(SessionAuthenticationFilter.PUBLIC_PATHS.toArray(String[]::new)).permitAll()
-                        .requestMatchers("/actuator/**").access((authentication, ctx) ->
+                        .requestMatchers("/actuator/**", "/api/v1/platform/**").access((authentication, ctx) ->
                                 new AuthorizationDecision(authorizationService.isPlatformAdmin(authentication.get())))
                         .anyRequest().authenticated());
         return http.build();

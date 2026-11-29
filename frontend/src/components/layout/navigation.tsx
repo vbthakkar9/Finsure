@@ -7,6 +7,9 @@ import RocketLaunchOutlinedIcon from '@mui/icons-material/RocketLaunchOutlined';
 import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
+import InsightsOutlinedIcon from '@mui/icons-material/InsightsOutlined';
+import WorkspacePremiumOutlinedIcon from '@mui/icons-material/WorkspacePremiumOutlined';
+import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
 import type { ReactNode } from 'react';
 
 export interface NavItem {
@@ -19,6 +22,8 @@ export interface NavItem {
   orgLevelOnly?: boolean;
   /** Shown only to platform administrators (no organization permission needed). */
   platformAdminOnly?: boolean;
+  /** Highlight only on this exact path (not on sub-paths). */
+  exact?: boolean;
 }
 
 /** Only modules that exist in this release are listed. No placeholder entries. */
@@ -31,7 +36,17 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/users', label: 'Users', icon: <PeopleAltOutlinedIcon />, anyOf: ['USER_VIEW'] },
   { path: '/roles', label: 'Roles', icon: <AdminPanelSettingsOutlinedIcon />, anyOf: ['ROLE_VIEW'] },
   { path: '/settings', label: 'Settings', icon: <TuneOutlinedIcon />, anyOf: ['CONFIG_VIEW'] },
-  { path: '/platform/settings', label: 'Platform settings', icon: <PublicOutlinedIcon />, platformAdminOnly: true },
+  { path: '/platform', label: 'Platform console', icon: <PublicOutlinedIcon />, platformAdminOnly: true },
+];
+
+/** Navigation of the platform console (platform administrators only; the API enforces it). */
+export const PLATFORM_NAV_ITEMS: NavItem[] = [
+  { path: '/platform', label: 'Dashboard', icon: <InsightsOutlinedIcon />, exact: true },
+  { path: '/platform/tenants', label: 'Tenants', icon: <ApartmentOutlinedIcon /> },
+  { path: '/platform/plans', label: 'Plans', icon: <WorkspacePremiumOutlinedIcon /> },
+  { path: '/platform/users', label: 'Users', icon: <PeopleAltOutlinedIcon /> },
+  { path: '/platform/audit', label: 'Audit', icon: <FactCheckOutlinedIcon /> },
+  { path: '/platform/settings', label: 'Platform settings', icon: <TuneOutlinedIcon /> },
 ];
 
 export const ROUTE_LABELS: Record<string, string> = {
@@ -44,5 +59,8 @@ export const ROUTE_LABELS: Record<string, string> = {
   users: 'Users',
   roles: 'Roles',
   profile: 'My profile',
-  platform: 'Platform',
+  platform: 'Platform console',
+  tenants: 'Tenants',
+  plans: 'Plans',
+  audit: 'Audit',
 };

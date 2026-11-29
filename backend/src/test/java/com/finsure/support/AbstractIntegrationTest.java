@@ -76,22 +76,46 @@ public abstract class AbstractIntegrationTest {
         return sb.toString();
     }
 
-    /** Registers an owner through the public API and returns its session and first store. */
+    private static Cookie platformAdminCookie;
+
+    /** A platform administrator session shared by the tests (created on first use). */
+    protected Cookie platformAdmin() throws Exception {
+        if (platformAdminCookie == null) {
+            String email = uniqueEmail("platform-root");
+            UUID id = createUser(email);
+            jdbc.update("UPDATE users SET is_platform_admin = TRUE WHERE id = ?", id);
+            platformAdminCookie = login(email, PASSWORD);
+        }
+        return platformAdminCookie;
+    }
+
+    /** The seeded TRIAL plan (limits: 1 organization, 3 companies, 5 stores, 15 users). */
+    protected UUID testPlanId() {
+        return jdbc.queryForObject("SELECT id FROM subscription_plans WHERE code = 'TRIAL'", UUID.class);
+    }
+
+    /**
+     * Creates a tenant through the platform console API (subscription for the next 30 days), lets
+     * the new owner choose a password through the emailed setup link, and returns the owner's
+     * session and first store.
+     */
     protected Owner registerOwner(String businessName) throws Exception {
         String email = uniqueEmail("owner");
-        Map<String, Object> body = Map.of(
-                "fullName", "Owner of " + businessName,
-                "email", email,
-                "password", PASSWORD,
-                "businessName", businessName,
-                "storeName", businessName + " Main",
-                "storeCity", "Ahmedabad",
-                "storeStateCode", "24",
-                "storePincode", "380001");
-        MvcResult result = mvc.perform(post("/api/v1/auth/register")
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("businessName", businessName);
+        body.put("ownerEmail", email);
+        body.put("ownerFullName", "Owner of " + businessName);
+        body.put("storeName", businessName + " Main");
+        body.put("storeCity", "Ahmedabad");
+        body.put("storeStateCode", "24");
+        body.put("storePincode", "380001");
+        body.put("planId", testPlanId());
+        body.put("startDate", java.time.LocalDate.now().minusDays(1).toString());
+        body.put("endDate", java.time.LocalDate.now().plusDays(30).toString());
+        mvc.perform(post("/api/v1/platform/tenants").cookie(platformAdmin())
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
-                .andExpect(status().isCreated())
-                .andReturn();
+                .andExpect(status().isCreated());
+        MvcResult result = completeAccountSetup(lastEmailToken(email), PASSWORD);
         Cookie cookie = sessionCookie(result);
         JsonNode data = data(result);
         UUID userId = UUID.fromString(data.get("userId").asText());
@@ -99,6 +123,21 @@ public abstract class AbstractIntegrationTest {
         UUID companyId = jdbc.queryForObject("SELECT id FROM companies WHERE organization_id = ?", UUID.class, orgId);
         UUID storeId = jdbc.queryForObject("SELECT id FROM stores WHERE organization_id = ?", UUID.class, orgId);
         return new Owner(email, userId, orgId, companyId, storeId, cookie);
+    }
+
+    protected MvcResult completeAccountSetup(String token, String password) throws Exception {
+        return mvc.perform(post("/api/v1/auth/account-setup/complete").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", token, "password", password))))
+                .andExpect(status().isOk())
+                .andReturn();
+    }
+
+    /** Ends the tenant's current subscription period (it ended a minute ago). */
+    protected void endSubscription(UUID orgId) {
+        jdbc.update("""
+                UPDATE tenant_subscriptions SET ends_at = now() - interval '1 minute',
+                       starts_at = LEAST(starts_at, now() - interval '2 days')
+                WHERE tenant_id = (SELECT tenant_id FROM organizations WHERE id = ?)""", orgId);
     }
 
     protected Cookie login(String email, String password) throws Exception {

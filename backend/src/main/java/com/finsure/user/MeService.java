@@ -8,6 +8,9 @@ import com.finsure.configuration.ConfigChain;
 import com.finsure.configuration.ConfigurationService;
 import com.finsure.configuration.dto.EffectiveConfigDto;
 import lombok.RequiredArgsConstructor;
+import com.finsure.subscription.SubscriptionService;
+import com.finsure.subscription.SubscriptionState;
+import com.finsure.subscription.SubscriptionSummary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +36,7 @@ public class MeService {
     private final BusinessContextResolver contextResolver;
     private final ConfigurationService configurationService;
     private final JdbcTemplate jdbc;
+    private final SubscriptionService subscriptionService;
 
     @Transactional(readOnly = true)
     public List<OrgNode> contextTree(UUID userId) {
@@ -102,6 +106,35 @@ public class MeService {
         return configurationService.effective(ConfigChain.of(ctx)).stream()
                 .filter(c -> "GENERAL".equals(c.category()))
                 .toList();
+    }
+
+    /**
+     * Banner data for any member: ACTIVE with days left (shown when within the reminder window),
+     * ENDED (read-only) or NONE.
+     */
+    @Transactional(readOnly = true)
+    public SubscriptionBanner subscription(UUID userId) {
+        AuthorizedContext ctx = contextResolver.resolveOrganization(userId);
+        SubscriptionSummary s = subscriptionService.summary(ctx.tenantId());
+        Long daysLeft = null;
+        if (s.state() == SubscriptionState.ACTIVE && s.endsAt() != null) {
+            long seconds = java.time.Duration.between(java.time.Instant.now(), s.endsAt()).getSeconds();
+            daysLeft = Math.max(0, (seconds + 86_399) / 86_400);
+        }
+        int window = 0;
+        var days = configurationService.resolve("subscription.reminder_days", ConfigChain.PLATFORM).value();
+        if (days != null && days.isArray()) {
+            for (var d : days) {
+                window = Math.max(window, d.asInt());
+            }
+        }
+        return new SubscriptionBanner(s.state(), s.planName(), s.endsAt(), daysLeft, s.readOnly(),
+                daysLeft != null && daysLeft <= window);
+    }
+
+    /** endsAt is exclusive (the last day of the period is the day before). */
+    public record SubscriptionBanner(SubscriptionState state, String planName, java.time.Instant endsAt, Long daysLeft,
+                                     boolean readOnly, boolean endingSoon) {
     }
 
     public record StoreNode(UUID id, String code, String name, String city, String stateCode, boolean warehouseEnabled,

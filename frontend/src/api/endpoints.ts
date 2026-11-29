@@ -1,5 +1,18 @@
 import { api } from './client';
 import type {
+  AccountSetupPreview,
+  AuditRow,
+  LoginRow,
+  ModuleOption,
+  PaymentInput,
+  Plan,
+  PlatformDashboard,
+  PlatformUserDetail,
+  PlatformUserRow,
+  SubscriptionBanner,
+  SubscriptionLimits,
+  TenantDetail,
+  TenantRow,
   Branch,
   Company,
   CompanySettings,
@@ -35,21 +48,6 @@ import type {
   SessionInfo,
 } from '@/types/api';
 
-export interface RegisterInput {
-  fullName: string;
-  email: string;
-  password: string;
-  mobile?: string;
-  businessName: string;
-  companyName?: string;
-  gstin?: string;
-  storeName?: string;
-  storeCity?: string;
-  storeStateCode?: string;
-  storePincode?: string;
-  drugLicenseNumber?: string;
-}
-
 export interface CreateCompanyInput {
   name: string;
   legalName?: string;
@@ -67,7 +65,9 @@ export interface OnboardingStoreItem {
 
 export const authApi = {
   login: (email: string, password: string) => api.post<Me>('/auth/login', { email, password }),
-  register: (input: RegisterInput) => api.post<Me>('/auth/register', input),
+  accountSetupPreview: (token: string) => api.post<AccountSetupPreview>('/auth/account-setup/preview', { token }),
+  completeAccountSetup: (body: { token: string; fullName?: string; password: string }) =>
+    api.post<Me>('/auth/account-setup/complete', body),
   logout: () => api.post<void>('/auth/logout'),
   me: () => api.get<Me>('/auth/me'),
   session: () => api.get<SessionStatus>('/auth/session'),
@@ -79,6 +79,7 @@ export const meApi = {
   context: () => api.get<OrgNode[]>('/me/context'),
   permissions: () => api.get<EffectivePermissions>('/me/permissions'),
   preferences: () => api.get<EffectiveConfig[]>('/me/preferences'),
+  subscription: () => api.get<SubscriptionBanner>('/me/subscription'),
   /** Blank company/store headers = organization level, regardless of the selected context. */
   organizationPermissions: () =>
     api.get<EffectivePermissions>('/me/permissions', { headers: { 'X-Company-Id': '', 'X-Store-Id': '' } }),
@@ -252,4 +253,91 @@ export const branchWarehouseApi = {
     api.post<Warehouse>(`/stores/${storeId}/warehouses/${warehouseId}/${active ? 'activate' : 'deactivate'}`),
   makeDefaultWarehouse: (storeId: string, warehouseId: string) =>
     api.post<Warehouse>(`/stores/${storeId}/warehouses/${warehouseId}/make-default`),
+};
+
+// ---------------------------------------------------------------- platform console (platform administrators)
+
+export interface CreateTenantInput {
+  businessName: string;
+  ownerEmail: string;
+  ownerFullName: string;
+  ownerMobile?: string;
+  companyName?: string;
+  gstin?: string;
+  storeName?: string;
+  storeCity?: string;
+  storeStateCode?: string;
+  storePincode?: string;
+  planId: string;
+  startDate: string;
+  endDate: string;
+  notes?: string;
+  payment?: PaymentInput;
+}
+
+export interface RenewInput {
+  planId: string;
+  startDate?: string | null;
+  endDate: string;
+  notes?: string;
+  payment?: PaymentInput;
+}
+
+export interface PlanInput {
+  code?: string;
+  name: string;
+  description?: string;
+  maxOrganizations: number | null;
+  maxCompanies: number | null;
+  maxStores: number | null;
+  maxUsers: number | null;
+  storageLimitMb: number | null;
+  price: number;
+  billingPeriod: string;
+  modules: string[];
+  active: boolean;
+  version?: number;
+}
+
+export interface TenantQuery {
+  q?: string;
+  status?: string;
+  state?: string;
+  expiringWithinDays?: number;
+  page?: number;
+  size?: number;
+}
+
+export const platformApi = {
+  dashboard: () => api.get<PlatformDashboard>('/platform/dashboard'),
+  tenants: (query: TenantQuery) => api.get<PageResult<TenantRow>>('/platform/tenants', { params: query }),
+  tenant: (id: string) => api.get<TenantDetail>(`/platform/tenants/${id}`),
+  createTenant: (input: CreateTenantInput) => api.post<TenantDetail>('/platform/tenants', input),
+  renameTenant: (id: string, name: string) => api.put<TenantDetail>(`/platform/tenants/${id}`, { name }),
+  suspendTenant: (id: string, reason?: string) => api.post<TenantDetail>(`/platform/tenants/${id}/suspend`, { reason }),
+  reactivateTenant: (id: string) => api.post<TenantDetail>(`/platform/tenants/${id}/reactivate`),
+  resendOwnerSetup: (id: string, userId: string) => api.post<void>(`/platform/tenants/${id}/owners/${userId}/setup-link`),
+  renew: (id: string, input: RenewInput) => api.post<TenantDetail>(`/platform/tenants/${id}/subscriptions`, input),
+  recordPayment: (id: string, periodId: string, input: PaymentInput) =>
+    api.post<TenantDetail>(`/platform/tenants/${id}/subscriptions/${periodId}/payments`, input),
+  setLimits: (id: string, limits: SubscriptionLimits) => api.put<TenantDetail>(`/platform/tenants/${id}/limits`, limits),
+  cancel: (id: string, reason?: string) => api.post<TenantDetail>(`/platform/tenants/${id}/subscriptions/cancel`, { reason }),
+  plans: () => api.get<Plan[]>('/platform/plans'),
+  modules: () => api.get<ModuleOption[]>('/platform/modules'),
+  createPlan: (input: PlanInput) => api.post<Plan>('/platform/plans', input),
+  updatePlan: (id: string, input: PlanInput) => api.put<Plan>(`/platform/plans/${id}`, input),
+  deletePlan: (id: string) => api.delete<void>(`/platform/plans/${id}`),
+  users: (query: { q?: string; status?: string; platformAdmin?: boolean; page?: number; size?: number }) =>
+    api.get<PageResult<PlatformUserRow>>('/platform/users', { params: query }),
+  user: (id: string) => api.get<PlatformUserDetail>(`/platform/users/${id}`),
+  lockUser: (id: string, reason?: string) => api.post<PlatformUserDetail>(`/platform/users/${id}/lock`, { reason }),
+  unlockUser: (id: string) => api.post<PlatformUserDetail>(`/platform/users/${id}/unlock`),
+  sendPasswordReset: (id: string) => api.post<void>(`/platform/users/${id}/password-reset`),
+  grantPlatformAdmin: (id: string) => api.post<PlatformUserDetail>(`/platform/users/${id}/platform-admin`),
+  revokePlatformAdmin: (id: string) => api.delete<PlatformUserDetail>(`/platform/users/${id}/platform-admin`),
+  revokeSessions: (id: string) => api.delete<{ revoked: number }>(`/admin/users/${id}/sessions`),
+  audit: (query: { tenantId?: string; category?: string; action?: string; actor?: string; from?: string; to?: string; page?: number; size?: number }) =>
+    api.get<PageResult<AuditRow>>('/platform/audit', { params: query }),
+  logins: (query: { email?: string; eventType?: string; from?: string; to?: string; page?: number; size?: number }) =>
+    api.get<PageResult<LoginRow>>('/platform/logins', { params: query }),
 };

@@ -297,23 +297,221 @@ export interface ConfigHistoryEntry {
   actorName: string | null;
 }
 
+export type SubscriptionState = 'ACTIVE' | 'ENDED' | 'NONE';
+
+export interface SubscriptionLimits {
+  maxOrganizations: number | null;
+  maxCompanies: number | null;
+  maxStores: number | null;
+  maxUsers: number | null;
+  storageLimitMb: number | null;
+}
+
+/** For an ended subscription the last period is described; without any period plan fields are null. */
 export interface SubscriptionSummary {
+  planCode: string | null;
+  planName: string | null;
+  status: string;
+  startsAt: string | null;
+  /** exclusive: the period's last day is the day before */
+  endsAt: string | null;
+  limits: SubscriptionLimits | null;
+  organizationsUsed: number;
+  companiesUsed: number;
+  storesUsed: number;
+  usersUsed: number;
+  state: SubscriptionState;
+  readOnly: boolean;
+}
+
+export interface SubscriptionBanner {
+  state: SubscriptionState;
+  planName: string | null;
+  endsAt: string | null;
+  daysLeft: number | null;
+  readOnly: boolean;
+  endingSoon: boolean;
+}
+
+export interface AccountSetupPreview {
+  email: string;
+  fullName: string | null;
+  tenantName: string | null;
+}
+
+// ---------------------------------------------------------------- platform console
+
+export interface TenantRow {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  createdAt: string;
+  planName: string | null;
+  subscriptionState: SubscriptionState;
+  endsAt: string | null;
+  daysLeft: number | null;
+  organizations: number;
+  stores: number;
+  users: number;
+  ownerEmail: string | null;
+}
+
+export interface TenantOwner {
+  userId: string;
+  email: string;
+  fullName: string | null;
+  status: string;
+}
+
+export interface TenantOrganization {
+  id: string;
+  name: string;
+  status: string;
+  companies: number;
+  stores: number;
+  members: number;
+  owner: TenantOwner;
+}
+
+export interface SubscriptionPeriod {
+  id: string;
+  planId: string;
   planCode: string;
   planName: string;
   status: string;
   startsAt: string;
   endsAt: string | null;
-  limits: {
-    maxOrganizations: number | null;
-    maxCompanies: number | null;
-    maxStores: number | null;
-    maxUsers: number | null;
-    storageLimitMb: number | null;
-  };
-  organizationsUsed: number;
-  companiesUsed: number;
-  storesUsed: number;
-  usersUsed: number;
+  notes: string | null;
+  limits: SubscriptionLimits;
+  overrides: SubscriptionLimits;
+  current: boolean;
+  createdAt: string;
+}
+
+export interface SubscriptionPayment {
+  id: string;
+  periodId: string;
+  amount: number;
+  currencyCode: string;
+  paidOn: string;
+  method: string;
+  reference: string | null;
+  notes: string | null;
+  recordedBy: string;
+  createdAt: string;
+}
+
+export interface TenantDetail {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  createdAt: string;
+  subscription: SubscriptionSummary;
+  periods: SubscriptionPeriod[];
+  payments: SubscriptionPayment[];
+  organizations: TenantOrganization[];
+}
+
+export interface PaymentInput {
+  amount: number;
+  paidOn: string;
+  method: string;
+  reference?: string;
+  notes?: string;
+}
+
+export interface Plan {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  maxOrganizations: number | null;
+  maxCompanies: number | null;
+  maxStores: number | null;
+  maxUsers: number | null;
+  storageLimitMb: number | null;
+  price: number;
+  currencyCode: string;
+  billingPeriod: string;
+  active: boolean;
+  modules: string[];
+  tenantsUsing: number;
+  version: number;
+}
+
+export interface ModuleOption {
+  code: string;
+  name: string;
+  core: boolean;
+  available: boolean;
+}
+
+export interface PlatformUserRow {
+  id: string;
+  email: string;
+  fullName: string | null;
+  status: string;
+  platformAdmin: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  memberships: number;
+}
+
+export interface PlatformUserDetail {
+  id: string;
+  email: string;
+  fullName: string | null;
+  mobile: string | null;
+  status: string;
+  platformAdmin: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  memberships: { tenantId: string; tenantName: string; organizationId: string; organizationName: string; status: string; owner: boolean }[];
+  sessions: SessionInfo[];
+}
+
+export interface AuditRow {
+  id: string;
+  createdAt: string;
+  tenantId: string | null;
+  tenantName: string | null;
+  organizationName: string | null;
+  actorEmail: string | null;
+  category: string;
+  action: string;
+  entityType: string | null;
+  outcome: string;
+  details: unknown;
+  ipAddress: string | null;
+}
+
+export interface LoginRow {
+  id: string;
+  createdAt: string;
+  email: string | null;
+  eventType: string;
+  failureReason: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+}
+
+export interface PlatformDashboard {
+  tenantsActive: number;
+  tenantsSuspended: number;
+  subscriptionsActive: number;
+  subscriptionsEnded: number;
+  subscriptionsNone: number;
+  expiringIn7Days: number;
+  expiringIn30Days: number;
+  organizations: number;
+  stores: number;
+  users: number;
+  newTenantsThisMonth: number;
+  paymentsThisMonth: number;
+  paymentsByMonth: { month: string; amount: number }[];
+  expiring: { tenantId: string; tenantName: string; planName: string; endsAt: string; daysLeft: number }[];
 }
 
 export interface DashboardStoreRow {

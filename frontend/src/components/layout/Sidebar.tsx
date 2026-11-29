@@ -3,7 +3,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { NavLink, useLocation } from 'react-router-dom';
 import { brand } from '@/app/theme';
-import { NAV_ITEMS } from './navigation';
+import { NAV_ITEMS, type NavItem } from './navigation';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { useAuth } from '@/context/AuthContext';
@@ -17,9 +17,13 @@ interface SidebarProps {
   mobileOpen: boolean;
   onMobileClose: () => void;
   isMobile: boolean;
+  /** Fixed items (platform console); without it the organization navigation is filtered by permissions. */
+  items?: NavItem[];
+  /** Shown under the logo, e.g. "Platform console". */
+  caption?: string;
 }
 
-export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isMobile }: SidebarProps) {
+export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isMobile, items: fixedItems, caption }: SidebarProps) {
   const location = useLocation();
   const { canAny, loading } = usePermissions();
   const { level } = useBusinessContext();
@@ -27,7 +31,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isMobi
   const width = isMobile ? SIDEBAR_WIDTH : collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH;
   const showLabels = isMobile || !collapsed;
 
-  const items = NAV_ITEMS.filter((item) => {
+  const items = fixedItems ?? NAV_ITEMS.filter((item) => {
     if (item.platformAdminOnly) return !!user?.platformAdmin;
     if (item.orgLevelOnly && level !== 'ORGANIZATION') return false;
     return !item.anyOf || (!loading && canAny(...item.anyOf));
@@ -37,12 +41,17 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, isMobi
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', bgcolor: brand.navy, color: '#fff' }}>
       <Box sx={{ height: 64, display: 'flex', alignItems: 'center', px: 2, gap: 1.5 }}>
         <Box component="img" src="/favicon.svg" alt="" sx={{ width: 32, height: 32 }} />
-        {showLabels && <Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: '0.02em' }}>Finsure</Typography>}
+        {showLabels && (
+          <Box>
+            <Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: '0.02em', lineHeight: 1.2 }}>Finsure</Typography>
+            {caption && <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.7)' }}>{caption}</Typography>}
+          </Box>
+        )}
       </Box>
       <Divider sx={{ borderColor: 'rgba(255,255,255,0.12)' }} />
       <List component="nav" aria-label="Main navigation" sx={{ px: 1, py: 1.5, flex: 1 }}>
         {items.map((item) => {
-          const active = item.path === '/' ? location.pathname === '/' : location.pathname.startsWith(item.path);
+          const active = item.path === '/' || item.exact ? location.pathname === item.path : location.pathname.startsWith(item.path);
           const button = (
             <ListItemButton
               key={item.path}

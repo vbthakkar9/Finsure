@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, onUnauthorized } from '@/api/client';
-import { authApi, type RegisterInput } from '@/api/endpoints';
+import { authApi } from '@/api/endpoints';
 import type { Me } from '@/types/api';
 
 type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
@@ -10,7 +10,6 @@ interface AuthContextValue {
   status: AuthStatus;
   user: Me | null;
   login: (email: string, password: string) => Promise<Me>;
-  register: (input: RegisterInput) => Promise<Me>;
   logout: () => Promise<void>;
   refresh: () => Promise<unknown>;
 }
@@ -57,15 +56,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
-  const register = useCallback(
-    async (input: RegisterInput) => {
-      const me = await authApi.register(input);
-      queryClient.setQueryData(ME_QUERY_KEY, me);
-      return me;
-    },
-    [queryClient],
-  );
-
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
@@ -76,8 +66,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(() => {
     const status: AuthStatus = meQuery.isPending ? 'loading' : meQuery.data ? 'authenticated' : 'anonymous';
-    return { status, user: meQuery.data ?? null, login, register, logout, refresh: meQuery.refetch };
-  }, [meQuery.isPending, meQuery.data, meQuery.refetch, login, register, logout]);
+    return { status, user: meQuery.data ?? null, login, logout, refresh: meQuery.refetch };
+  }, [meQuery.isPending, meQuery.data, meQuery.refetch, login, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

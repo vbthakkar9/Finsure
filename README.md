@@ -38,8 +38,11 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173/register to create an owner account. That creates the organization,
-company and first store in one step.
+There is no public sign-up: tenants are created by a platform administrator. Start the backend
+once with `FINSURE_BOOTSTRAP_PLATFORM_ADMIN_EMAIL` and `FINSURE_BOOTSTRAP_PLATFORM_ADMIN_PASSWORD`
+set (it creates the first platform administrator when none exists), sign in at
+http://localhost:5173/login, create a plan under **Plans**, then a tenant under **Tenants**. The
+owner receives a set-password link (logged by the backend until email delivery is configured).
 
 ## Build and test
 
@@ -63,4 +66,5 @@ Override the connection with `FINSURE_TEST_DB_URL`, `FINSURE_TEST_DB_USERNAME` a
 * [Phase 1 report](docs/phase-1-report.md): what is implemented, test results, known issues
 * [Phase 2 plan](docs/phase-2-plan.md) and [Phase 2 report](docs/phase-2-report.md): users, invitations, roles, permissions, store assignments (super admin deferred)
 * [Phase 3 plan](docs/phase-3-plan.md) and [Phase 3 report](docs/phase-3-report.md): configuration administration, inheritance chain and history, module enablement and feature switches
+* [Platform administration plan](docs/phase-saas-admin-plan.md) and [report](docs/phase-saas-admin-report.md): super admin console, tenants created by administrators, subscriptions, payments, read-only mode
 * Deployment: [Linux](deploy/linux/INSTALL.md) · [Windows](deploy/windows/INSTALL.md)

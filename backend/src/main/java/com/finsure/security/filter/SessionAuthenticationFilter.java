@@ -49,7 +49,8 @@ public class SessionAuthenticationFilter extends OncePerRequestFilter {
     /** Endpoints reachable without an authenticated session. Everything else is protected. */
     public static final List<String> PUBLIC_PATHS = List.of(
             "/api/v1/auth/login",
-            "/api/v1/auth/register",
+            "/api/v1/auth/account-setup/preview",
+            "/api/v1/auth/account-setup/complete",
             "/api/v1/auth/forgot-password",
             "/api/v1/auth/reset-password",
             "/api/v1/invitations/preview",

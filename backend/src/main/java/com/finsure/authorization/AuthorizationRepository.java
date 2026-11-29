@@ -1,5 +1,6 @@
 package com.finsure.authorization;
 
+import com.finsure.subscription.SubscriptionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -62,7 +63,10 @@ public class AuthorizationRepository {
             )
             """;
 
-    /** Permissions of active roles, restricted to modules enabled for the organization. */
+    /**
+     * Permissions of active roles, restricted to modules enabled for the organization. Without a
+     * subscription period in force (ended or cancelled), only read-only permissions remain.
+     */
     private static final String EFFECTIVE_PERMISSIONS = EFFECTIVE_ROLES_CTE + """
             SELECT DISTINCT p.code
             FROM active_roles ar
@@ -72,7 +76,17 @@ public class AuthorizationRepository {
             WHERE (md.is_core OR EXISTS (
                 SELECT 1 FROM organization_modules omod
                 WHERE omod.organization_id = :orgId AND omod.module_code = p.module_code AND omod.enabled))
-            """;
+              AND (p.is_read_only OR EXISTS (
+                SELECT 1 FROM organizations sub_o JOIN tenant_subscriptions ts ON ts.tenant_id = sub_o.tenant_id
+                WHERE sub_o.id = :orgId AND """ + SubscriptionService.CURRENT_PERIOD_CONDITION + "))\n";
+
+    /** True when the permission exists and stays effective without an active subscription. */
+    public boolean isReadOnlyPermission(String permissionCode) {
+        Boolean result = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM permissions WHERE code = :code AND is_read_only)",
+                new MapSqlParameterSource("code", permissionCode), Boolean.class);
+        return Boolean.TRUE.equals(result);
+    }
 
     private final NamedParameterJdbcTemplate jdbc;
 

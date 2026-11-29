@@ -53,10 +53,36 @@ sequenceDiagram
 * **Login audit**: `login_audit_logs` records success, failure, logout, eviction, revocation and resets.
 
 ### Public endpoints
-`/api/v1/auth/login`, `/register`, `/forgot-password`, `/reset-password`,
-`/api/v1/invitations/preview`, `/api/v1/invitations/accept`, `/actuator/health`,
-`/actuator/info`, and the OpenAPI docs (disabled by default in `prod`). Everything else requires a
-session. Other `/actuator/**` endpoints require a platform administrator.
+`/api/v1/auth/login`, `/forgot-password`, `/reset-password`, `/account-setup/preview`,
+`/account-setup/complete`, `/api/v1/invitations/preview`, `/api/v1/invitations/accept`,
+`/actuator/health`, `/actuator/info`, and the OpenAPI docs (disabled by default in `prod`).
+Everything else requires a session. Other `/actuator/**` endpoints and `/api/v1/platform/**`
+require a platform administrator. There is no public self-registration.
+
+### Platform administration (super admin)
+
+* **Access**: `/api/v1/platform/**` is restricted in `SecurityConfig` to platform administrators
+  (`users.is_platform_admin`, read from the database per request) and every platform service
+  re-checks it (`PlatformGuard`). Platform administrators get no permissions inside tenants.
+* **Tenant creation**: tenant, first subscription period, owner account, organization, company and
+  first store in one transaction. A new owner is created PENDING (cannot sign in) and receives a
+  set-password link (`account_setup_tokens`: 256-bit token, SHA-256 stored, single use, expires
+  per `security.account_setup_ttl_hours`). An existing account is linked and notified.
+* **Suspension** (`tenants.status = SUSPENDED`) blocks all members on the next request (the
+  authorization queries require an ACTIVE tenant); members without another membership are signed
+  out. **Locking** a user (`LOCKED`) ends all sessions and refuses sign-in.
+* **Platform administrators** can grant or revoke platform administration; nobody can revoke or
+  lock themselves, and the last active platform administrator cannot be removed or locked.
+* Every console action is audited (SECURITY); payments are append-only (database trigger).
+
+### Read-only mode (ended subscription)
+
+A tenant without a subscription period in force (ended, cancelled or not started) keeps only
+permissions marked `is_read_only` (the `*_VIEW` permissions and `USER_SESSION_REVOKE`). The rule is
+part of the central permission query, so the UI hides write actions through the effective
+permissions, and a refused write returns 402 `SUBSCRIPTION_ENDED` instead of 403. Personal actions
+(profile, password, own preferences and sessions, notifications) keep working. All tenant write
+endpoints are guarded by a write permission (checked when this rule was introduced).
 
 ## Authorization model
 

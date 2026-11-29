@@ -44,7 +44,7 @@ export function LoginPage() {
           {formState.isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>
         <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
-          New to Finsure? <Link component={RouterLink} to="/register">Create an account</Link>
+          Accounts are created by your Finsure administrator. New owners receive a link to choose their password.
         </Typography>
       </Stack>
     </Box>

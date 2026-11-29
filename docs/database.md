@@ -20,12 +20,16 @@ Migrations live in `backend/src/main/resources/db/migration` and are applied by 
 | V8 | `organization_invitations` (Phase 2) |
 | V9 | `permissions.scope_level` (grantable role level) and its values, removal of organization-only `USER_VIEW` from company/store system roles, `security.invitation_ttl_hours`, `INVITATION` template, `PASSWORD_CHANGED` login event |
 | V10 | `organization_features` (per-organization feature switches over `feature_definitions`), `MODULE_MANAGE` permission (OWNER, ORG_ADMIN), audit-switch description (Phase 3) |
+| V11 | platform administration: `subscription_payments` (append-only), `subscription_reminders`, `account_setup_tokens`, `permissions.is_read_only`, `tenant_subscriptions.notes` (the one-active-row index is dropped: a tenant now has a history of periods), new configuration keys and templates, `ACCOUNT_SETUP_COMPLETED` login event, trials retired |
 
 ## ER diagram: platform, hierarchy and security
 
 ```mermaid
 erDiagram
     tenants ||--o{ tenant_subscriptions : has
+    tenant_subscriptions ||--o{ subscription_payments : "paid by"
+    tenant_subscriptions ||--o{ subscription_reminders : "reminded"
+    users ||--o{ account_setup_tokens : "set-password link"
     subscription_plans ||--o{ tenant_subscriptions : "subscribed as"
     subscription_plans ||--o{ subscription_plan_modules : includes
     module_definitions ||--o{ subscription_plan_modules : ""

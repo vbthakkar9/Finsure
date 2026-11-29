@@ -23,27 +23,64 @@ export const passwordField = z
   .max(72, 'At most 72 characters')
   .refine((v) => /[A-Za-z]/.test(v) && /[0-9]/.test(v), 'Use letters and digits');
 
-export const registerSchema = z
+export const PAYMENT_METHODS = [
+  { value: 'UPI', label: 'UPI' },
+  { value: 'BANK_TRANSFER', label: 'Bank transfer (NEFT/RTGS/IMPS)' },
+  { value: 'CASH', label: 'Cash' },
+  { value: 'CHEQUE', label: 'Cheque' },
+  { value: 'CARD', label: 'Card' },
+  { value: 'OTHER', label: 'Other' },
+];
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date');
+
+/** Optional payment block shared by "create tenant" and "renew". */
+export const paymentFields = {
+  recordPayment: z.boolean(),
+  amount: z.string().trim().optional(),
+  paidOn: z.string().optional(),
+  method: z.string().optional(),
+  reference: optionalText(100),
+};
+
+export function refinePayment<T extends { recordPayment: boolean; amount?: string; paidOn?: string; method?: string }>(
+  d: T, ctx: z.RefinementCtx,
+) {
+  if (!d.recordPayment) return;
+  if (!d.amount || !/^\d+(\.\d{1,2})?$/.test(d.amount)) ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Enter the amount received' });
+  if (!d.paidOn || !/^\d{4}-\d{2}-\d{2}$/.test(d.paidOn)) ctx.addIssue({ code: 'custom', path: ['paidOn'], message: 'Enter the payment date' });
+  if (!d.method) ctx.addIssue({ code: 'custom', path: ['method'], message: 'Choose how it was paid' });
+}
+
+/** Platform console: a new tenant with owner, first store and first subscription period. */
+export const createTenantSchema = z
   .object({
-    fullName: z.string().trim().min(2, 'Enter your name').max(150),
-    email: z.string().trim().email('Enter a valid email').max(254),
-    mobile: z.string().trim().regex(/^$|^[+0-9 -]{7,20}$/, 'Enter a valid phone number').optional(),
-    password: passwordField,
-    confirmPassword: z.string(),
-    businessName: z.string().trim().min(2, 'Enter your business name').max(200),
+    businessName: z.string().trim().min(2, 'Enter the business name').max(200),
+    ownerFullName: z.string().trim().min(2, "Enter the owner's name").max(150),
+    ownerEmail: z.string().trim().email('Enter a valid email').max(254),
+    ownerMobile: z.string().trim().regex(/^$|^[+0-9 -]{7,20}$/, 'Enter a valid phone number').optional(),
     gstin: gstinField,
     storeName: optionalText(200),
     storeCity: optionalText(100),
     storeStateCode: stateCode,
     storePincode: pincode,
     drugLicenseNumber: optionalText(100),
+    planId: z.string().min(1, 'Choose a plan'),
+    startDate: isoDate,
+    endDate: isoDate,
+    notes: optionalText(1000),
+    ...paymentFields,
   })
-  .refine((d) => d.password === d.confirmPassword, { path: ['confirmPassword'], message: 'Passwords do not match' })
-  .refine((d) => !d.gstin || !d.storeStateCode || d.gstin.startsWith(d.storeStateCode), {
-    path: ['storeStateCode'],
-    message: 'State must match the GSTIN state code',
+  .superRefine((d, ctx) => {
+    if (d.gstin && d.storeStateCode && !d.gstin.startsWith(d.storeStateCode)) {
+      ctx.addIssue({ code: 'custom', path: ['storeStateCode'], message: 'State must match the GSTIN state code' });
+    }
+    if (d.startDate && d.endDate && d.endDate < d.startDate) {
+      ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'The last day must not be before the first day' });
+    }
+    refinePayment(d, ctx);
   });
-export type RegisterForm = z.infer<typeof registerSchema>;
+export type CreateTenantForm = z.infer<typeof createTenantSchema>;
 
 export const forgotSchema = z.object({ email: z.string().trim().email('Enter a valid email') });
 export const resetSchema = z

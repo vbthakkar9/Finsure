@@ -1,8 +1,10 @@
 import { Avatar, Box, Divider, IconButton, ListItemIcon, Menu, MenuItem, Typography } from '@mui/material';
 import LogoutIcon from '@mui/icons-material/Logout';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import { useAuth } from '@/context/AuthContext';
 
@@ -14,6 +16,7 @@ function initials(name: string | null | undefined, email: string) {
 export function UserMenu() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const inConsole = useLocation().pathname.startsWith('/platform');
   const { enqueueSnackbar } = useSnackbar();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   if (!user) return null;
@@ -34,6 +37,18 @@ export function UserMenu() {
           <ListItemIcon><PersonOutlineIcon fontSize="small" /></ListItemIcon>
           My profile
         </MenuItem>
+        {user.platformAdmin && !inConsole && (
+          <MenuItem onClick={() => { setAnchor(null); navigate('/platform'); }}>
+            <ListItemIcon><PublicOutlinedIcon fontSize="small" /></ListItemIcon>
+            Platform console
+          </MenuItem>
+        )}
+        {inConsole && user.organizations.length > 0 && (
+          <MenuItem onClick={() => { setAnchor(null); navigate('/'); }}>
+            <ListItemIcon><StorefrontOutlinedIcon fontSize="small" /></ListItemIcon>
+            My organization
+          </MenuItem>
+        )}
         <MenuItem
           onClick={async () => {
             setAnchor(null);

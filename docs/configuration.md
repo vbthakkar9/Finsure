@@ -104,6 +104,7 @@ Values are read from the database each time (no cache), so changes apply immedia
 | Purchase | `purchase.approval_required`, `purchase.free_quantity_enabled`, `purchase.return_window_days`, `purchase.default_credit_days` |
 | GST | `gst.tax_calculation`, `gst.cess_enabled` |
 | Security | `security.password_min_length`, `security.password_require_mixed`, `security.session_timeout_minutes`, `security.max_concurrent_sessions`, `security.password_reset_token_minutes`, `audit.configuration_changes_enabled` |
+| Later additions | `security.invitation_ttl_hours` (V9), `security.account_setup_ttl_hours` and `subscription.reminder_days` (V11, platform only) |
 
 SaaS limits (maximum stores/users/companies/storage, enabled modules) come from the
 subscription plan (`subscription_plans`, `subscription_plan_modules`), with per-tenant overrides

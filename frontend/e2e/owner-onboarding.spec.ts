@@ -1,24 +1,16 @@
 import { expect, test } from '@playwright/test';
+import { createOwner } from './helpers';
 
 /**
- * Owner journey: register → dashboard → add two stores across two companies → switch the
+ * Owner journey: tenant created by a platform administrator → owner sets a password → dashboard →
+ * add two stores across two companies → switch the
  * store selector → sign out → protected pages require login again.
  */
-test('owner registers, onboards multiple stores and switches context', async ({ page }) => {
+test('owner sets up the account, onboards multiple stores and switches context', async ({ page }) => {
   const suffix = Date.now().toString(36);
   const email = `e2e-owner-${suffix}@test.finsure.local`;
 
-  await page.goto('/register');
-  await page.locator('input[name="fullName"]').fill('E2E Owner');
-  await page.getByLabel('Email').fill(email);
-  await page.locator('input[name="password"]').fill('Secret123');
-  await page.locator('input[name="confirmPassword"]').fill('Secret123');
-  await page.locator('input[name="businessName"]').fill(`E2E Pharma ${suffix}`);
-  await page.locator('input[name="storeName"]').fill('E2E Main Store');
-  await page.locator('input[name="storeCity"]').fill('Ahmedabad');
-  await page.getByRole('button', { name: 'Create account' }).click();
-
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await createOwner(page, { email, business: `E2E Pharma ${suffix}`, ownerName: 'E2E Owner', storeName: 'E2E Main Store', city: 'Ahmedabad' });
   await expect(page.getByTestId('context-scope-label')).toHaveText('All stores');
 
   // Multi-store onboarding: one store in the existing company, one in a new company.

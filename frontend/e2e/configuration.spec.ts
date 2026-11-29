@@ -1,23 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createOwner } from './helpers';
 
 /**
  * Phase 3 journey: the owner sets the invoice prefix for the organization, overrides it for one
  * store while "All stores" is selected, sees the inheritance chain and history, removes the
  * override again, and turns warehouses off for the organization.
  */
-async function register(page: Page, email: string, business: string) {
-  await page.goto('/register');
-  await page.locator('input[name="fullName"]').fill('E2E Config Owner');
-  await page.getByLabel('Email').fill(email);
-  await page.locator('input[name="password"]').fill('Secret123');
-  await page.locator('input[name="confirmPassword"]').fill('Secret123');
-  await page.locator('input[name="businessName"]').fill(business);
-  await page.locator('input[name="storeName"]').fill('Config Main Store');
-  await page.locator('input[name="storeCity"]').fill('Pune');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-}
-
 async function setPrefix(page: Page, value: string) {
   const row = page.getByRole('row').filter({ hasText: 'Invoice prefix' });
   await row.getByRole('button').click();
@@ -32,7 +20,7 @@ async function setPrefix(page: Page, value: string) {
 
 test('owner configures organization and store levels and switches a feature off', async ({ page }) => {
   const suffix = Date.now().toString(36);
-  await register(page, `e2e-config-${suffix}@test.finsure.local`, `E2E Config Pharma ${suffix}`);
+  await createOwner(page, { email: `e2e-config-${suffix}@test.finsure.local`, business: `E2E Config Pharma ${suffix}`, ownerName: 'E2E Config Owner', storeName: 'Config Main Store', city: 'Pune' });
 
   await page.getByRole('link', { name: 'Onboarding' }).click();
   await page.locator('input[name="stores.0.store.name"]').fill('Config Second Store');

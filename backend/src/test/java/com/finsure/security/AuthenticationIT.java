@@ -48,11 +48,31 @@ class AuthenticationIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void registrationCreatesSessionCookieThatIsHttpOnly() throws Exception {
-        MvcResult result = mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("fullName", "Asha Patel", "email", uniqueEmail("asha"),
-                                "password", PASSWORD, "businessName", "Asha Medicals"))))
-                .andExpect(status().isCreated())
+    void accountSetupCreatesSessionCookieThatIsHttpOnly() throws Exception {
+        // Public self-registration no longer exists.
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", uniqueEmail("nobody"), "password", PASSWORD))))
+                .andExpect(status().isUnauthorized());
+
+        String email = uniqueEmail("asha");
+        Map<String, Object> tenant = new java.util.HashMap<>();
+        tenant.put("businessName", "Asha Medicals");
+        tenant.put("ownerEmail", email);
+        tenant.put("ownerFullName", "Asha Patel");
+        tenant.put("planId", testPlanId());
+        tenant.put("startDate", java.time.LocalDate.now().toString());
+        tenant.put("endDate", java.time.LocalDate.now().plusDays(30).toString());
+        mvc.perform(post("/api/v1/platform/tenants").cookie(platformAdmin()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(tenant)))
+                .andExpect(status().isCreated());
+        // The pending owner cannot sign in before choosing a password.
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", email, "password", PASSWORD))))
+                .andExpect(status().isUnauthorized());
+
+        MvcResult result = mvc.perform(post("/api/v1/auth/account-setup/complete").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", lastEmailToken(email), "password", PASSWORD))))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.organizations[0].name", is("Asha Medicals")))
                 .andExpect(jsonPath("$.data.organizations[0].owner", is(true)))
                 .andReturn();
@@ -186,11 +206,8 @@ class AuthenticationIT extends AbstractIntegrationTest {
                         .content(json.writeValueAsString(Map.of("email", uniqueEmail("nobody")))))
                 .andExpect(status().isOk());
 
-        ArgumentCaptor<String> bodyCaptor = ArgumentCaptor.forClass(String.class);
-        verify(notificationSender).sendEmail(eq(owner.email()), anyString(), bodyCaptor.capture());
-        Matcher m = Pattern.compile("token=([A-Za-z0-9_%-]+)").matcher(bodyCaptor.getValue());
-        assertThat(m.find()).isTrue();
-        String token = java.net.URLDecoder.decode(m.group(1), java.nio.charset.StandardCharsets.UTF_8);
+        // The owner received two emails: the account setup link and now the reset link.
+        String token = java.net.URLDecoder.decode(lastEmailToken(owner.email()), java.nio.charset.StandardCharsets.UTF_8);
 
         mvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("token", token, "newPassword", "short"))))
@@ -223,5 +240,24 @@ class AuthenticationIT extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(header().exists("X-Request-Id"));
         mvc.perform(get("/actuator/metrics")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void simultaneousSignInsOfOneAccountAllSucceed() throws Exception {
+        Owner owner = registerOwner("Parallel Login Pharma");
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            List<java.util.concurrent.Future<Integer>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                results.add(pool.submit(() -> mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                                .content(json.writeValueAsString(Map.of("email", owner.email(), "password", PASSWORD))))
+                        .andReturn().getResponse().getStatus()));
+            }
+            for (var r : results) {
+                assertThat(r.get()).isEqualTo(200);
+            }
+        } finally {
+            pool.shutdown();
+        }
     }
 }

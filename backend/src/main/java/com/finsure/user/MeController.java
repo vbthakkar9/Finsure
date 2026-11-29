@@ -47,6 +47,12 @@ public class MeController {
         return ApiResponse.ok(meService.preferences(SecurityUtils.currentUserId()));
     }
 
+    @Operation(summary = "Subscription state of the selected organization's tenant (banner: ending soon, read-only)")
+    @GetMapping("/subscription")
+    public ApiResponse<MeService.SubscriptionBanner> subscription() {
+        return ApiResponse.ok(meService.subscription(SecurityUtils.currentUserId()));
+    }
+
     @Operation(summary = "Update your name and mobile number")
     @PutMapping("/profile")
     public ApiResponse<Void> updateProfile(@Valid @RequestBody ProfileService.UpdateProfileRequest request) {
