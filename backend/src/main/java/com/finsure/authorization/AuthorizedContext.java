@@ -4,18 +4,19 @@ import java.util.UUID;
 
 /**
  * Business context that has been validated against the database for the current user.
- * Services must take tenant/organization/company/store ids for data access from here,
- * never from request bodies or headers directly.
+ * Services must take tenant/organization/store ids for data access from here, never from
+ * request bodies or headers directly.
  *
- * @param companyId null for organization-level context ("All stores")
- * @param storeId   null unless a single store is selected
+ * @param storeId null for the organization level ("All stores"), else the selected store
  */
-public record AuthorizedContext(UUID userId, UUID tenantId, UUID organizationId, UUID companyId, UUID storeId) {
+public record AuthorizedContext(UUID userId, UUID tenantId, UUID organizationId, UUID storeId) {
 
     public ScopeType level() {
-        if (storeId != null) {
-            return ScopeType.STORE;
-        }
-        return companyId != null ? ScopeType.COMPANY : ScopeType.ORGANIZATION;
+        return storeId != null ? ScopeType.STORE : ScopeType.ORGANIZATION;
+    }
+
+    /** The organization-level context of the same user and organization. */
+    public AuthorizedContext organizationLevel() {
+        return new AuthorizedContext(userId, tenantId, organizationId, null);
     }
 }

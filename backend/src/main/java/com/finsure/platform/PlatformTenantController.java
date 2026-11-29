@@ -47,7 +47,7 @@ public class PlatformTenantController {
         return ApiResponse.ok(tenantService.list(q, status, state, expiringWithinDays, page, size));
     }
 
-    @Operation(summary = "Create a tenant with owner, organization, company, first store and subscription period")
+    @Operation(summary = "Create a tenant with owner, organization, first store and subscription period")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<TenantDetail> create(@Valid @RequestBody CreateTenantRequest request) {

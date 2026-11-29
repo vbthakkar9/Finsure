@@ -9,14 +9,15 @@ module migrations add their own). Values are overrides at a scope.
   `BOOLEAN`, `ENUM`, `JSON`), constraints (allowed values, min/max, regex), `default_value`,
   `allowed_scopes`, `user_overridable`, `is_sensitive`, `required_permission`.
 * `configuration_values`: (definition, scope_type, scope_id) → JSONB value, versioned and audited.
-* `organization_settings`, `company_settings`, `store_settings`, `tenant_settings`: structured
-  profile data (address, contact, receipt header/footer). This data is not inherited.
+* Structured profile data is not inherited and lives on its own record: the organization
+  (address, contact, legal details, invoice terms) and `store_settings` (receipt header/footer,
+  pharmacist).
 
 ## Inheritance
 
 ```mermaid
 flowchart LR
-    U[USER<br/>only if user_overridable] --> S[STORE] --> C[COMPANY] --> O[ORGANIZATION] --> P[PLATFORM] --> D[definition default]
+    U[USER<br/>only if user_overridable] --> S[STORE] --> O[ORGANIZATION] --> P[PLATFORM] --> D[definition default]
 ```
 
 The first scope that (a) is allowed by the definition, (b) exists in the current context and
@@ -33,7 +34,7 @@ Identity-related settings (password policy, session timeout, concurrent sessions
 
 1. The scope must be in `allowed_scopes` (USER also requires `user_overridable`).
 2. Authorization at the **target** scope: `required_permission` (default `CONFIG_MANAGE`) on that
-   organization/company/store, platform admin for PLATFORM, and only yourself for USER.
+   organization or store, platform admin for PLATFORM, and only yourself for USER.
 3. The value is validated against the data type and constraints.
 4. The change is written to `audit_logs` with before/after values, in the same transaction.
 
@@ -54,35 +55,29 @@ Auditing (step 4): sensitive settings are always audited; other settings while
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /configurations/view?scope=&scopeId=` | every setting as seen at an explicit organization, company or store (or PLATFORM), with `source`, `settableHere`, `overriddenHere`, `version`, `canEdit`. Independent of the context headers |
-| `GET /configurations/keys/{key}/chain?scope=&scopeId=` | value stored at each level (platform → organization → company → store), who changed it and when, and which level wins |
+| `GET /configurations/view?scope=&scopeId=` | every setting as seen at an explicit organization or store (or PLATFORM), with `source`, `settableHere`, `overriddenHere`, `version`, `canEdit`. Independent of the context headers |
+| `GET /configurations/keys/{key}/chain?scope=&scopeId=` | value stored at each level (platform → organization → store), who changed it and when, and which level wins |
 | `GET /configurations/history?scope=&scopeId=[&key=]` | change history from `audit_logs`: one level, or with `key` that key across the chain (platform rows only for platform administrators) |
 
-The Settings page uses these: the "Configure" picker selects the level (organization, a company or
-a store) without changing the top-bar selection. Platform administrators get a separate
+The Settings page uses these: the "Configure" picker selects the level (the organization or a
+store) without changing the top-bar selection. Platform administrators get a separate
 "Platform settings" page. Personal preferences (user-overridable keys) are edited on My profile.
 
-## Modules and features
+## Modules
 
 * `PUT /organizations/{id}/modules/{code}` `{enabled}`: modules in the plan can be switched by
   `MODULE_MANAGE`; core modules are always on, planned modules cannot be enabled. Data is kept.
-* `GET/PUT /organizations/{id}/features/{code}`: optional features (`organization_features`
-  overrides `feature_definitions.default_enabled`). Enforced by the backend:
 
-| Feature | When off |
-|---|---|
-| `MULTI_COMPANY` | no additional active company (create, reactivate, bulk onboarding) |
-| `BRANCHES` | no new branches, no reactivation |
-| `WAREHOUSES` | no warehouse mode on stores, no new or reactivated warehouses |
-
-Existing records are never deleted by switching something off.
+Feature switches were removed in the simplification; a behaviour that needs to vary per business
+is a configuration key.
 
 ## Profile settings (not inherited)
 
 * `GET/PUT /stores/{id}/settings`: receipt header and footer, pharmacist name and registration
   number (`STORE_VIEW` / `STORE_MANAGE`).
-* `GET/PUT /companies/{id}/settings`: registered address, contact, invoice terms
-  (`COMPANY_VIEW` / `COMPANY_MANAGE`).
+* `GET/PUT /organizations/{id}`: profile, legal name, PAN, business type, registered address,
+  contact, invoice terms (`ORG_VIEW` / `ORG_MANAGE`). GST registrations:
+  `GET/POST /organizations/{id}/gst-registrations`, `POST .../{registrationId}/make-primary`.
 
 Both use optimistic `version` and are audited.
 
@@ -106,7 +101,7 @@ Values are read from the database each time (no cache), so changes apply immedia
 | Security | `security.password_min_length`, `security.password_require_mixed`, `security.session_timeout_minutes`, `security.max_concurrent_sessions`, `security.password_reset_token_minutes`, `audit.configuration_changes_enabled` |
 | Later additions | `security.invitation_ttl_hours` (V9), `security.account_setup_ttl_hours` and `subscription.reminder_days` (V11, platform only) |
 
-SaaS limits (maximum stores/users/companies/storage, enabled modules) come from the
+SaaS limits (maximum stores, users and storage, enabled modules) come from the
 subscription plan (`subscription_plans`, `subscription_plan_modules`), with per-tenant overrides
 on `tenant_subscriptions`.
 

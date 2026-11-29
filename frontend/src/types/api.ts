@@ -43,49 +43,28 @@ export interface StoreNode {
   name: string;
   city: string | null;
   stateCode: string | null;
-  warehouseEnabled: boolean;
   status: string;
-}
-
-export interface CompanyNode {
-  id: string;
-  name: string;
-  status: string;
-  fullAccess: boolean;
-  stores: StoreNode[];
 }
 
 export interface OrgNode {
   id: string;
   name: string;
   owner: boolean;
+  /** the user has an organization-level role, so "All stores" can be selected */
   canViewAllStores: boolean;
-  companies: CompanyNode[];
+  stores: StoreNode[];
 }
 
 export interface EffectivePermissions {
   organizationId: string;
-  companyId: string | null;
   storeId: string | null;
-  level: 'ORGANIZATION' | 'COMPANY' | 'STORE';
+  level: 'ORGANIZATION' | 'STORE';
   permissions: string[];
 }
 
-export interface Company {
-  id: string;
-  organizationId: string;
-  name: string;
-  legalName: string | null;
-  pan: string | null;
-  businessType: string;
-  status: string;
-  version: number;
-  createdAt: string;
-}
-
+/** One GSTIN of the organization (one per state, all under the organization's PAN). */
 export interface GstRegistration {
   id: string;
-  companyId: string;
   gstin: string;
   stateCode: string;
   legalName: string | null;
@@ -95,13 +74,12 @@ export interface GstRegistration {
   effectiveTo: string | null;
   primary: boolean;
   status: string;
+  storesUsing: number;
 }
 
 export interface Store {
   id: string;
   organizationId: string;
-  companyId: string;
-  companyName: string;
   gstRegistrationId: string | null;
   gstin: string | null;
   code: string;
@@ -116,7 +94,6 @@ export interface Store {
   district: string | null;
   stateCode: string | null;
   pincode: string | null;
-  warehouseEnabled: boolean;
   status: string;
   version: number;
   createdAt: string;
@@ -136,40 +113,19 @@ export interface StoreDetailsInput {
   district?: string;
   stateCode?: string;
   pincode?: string;
-  warehouseEnabled: boolean;
 }
 
-export interface Warehouse {
-  id: string;
-  storeId: string;
-  code: string;
-  name: string;
-  addressLine1: string | null;
-  city: string | null;
-  defaultWarehouse: boolean;
-  status: string;
-}
-
-export interface Branch {
-  id: string;
-  storeId: string;
-  code: string;
-  name: string;
-  addressLine1: string | null;
-  city: string | null;
-  stateCode: string | null;
-  pincode: string | null;
-  status: string;
-}
-
+/** The organization is the business: profile, legal identity (PAN) and invoice terms. */
 export interface Organization {
   id: string;
   name: string;
+  legalName: string | null;
+  pan: string | null;
+  businessType: string;
   status: string;
   ownerUserId: string;
   version: number;
   createdAt: string;
-  displayName: string | null;
   email: string | null;
   phone: string | null;
   website: string | null;
@@ -178,6 +134,7 @@ export interface Organization {
   city: string | null;
   stateCode: string | null;
   pincode: string | null;
+  invoiceTerms: string | null;
 }
 
 export interface ModuleInfo {
@@ -192,18 +149,6 @@ export interface ModuleInfo {
   inPlan: boolean;
 }
 
-export interface FeatureInfo {
-  code: string;
-  moduleCode: string;
-  name: string;
-  description: string | null;
-  enabled: boolean;
-  defaultEnabled: boolean;
-  /** set explicitly by the organization (false = default applies) */
-  overridden: boolean;
-  moduleEnabled: boolean;
-}
-
 export interface StoreSettings {
   storeId: string;
   receiptHeader: string | null;
@@ -213,20 +158,7 @@ export interface StoreSettings {
   version: number;
 }
 
-export interface CompanySettings {
-  companyId: string;
-  email: string | null;
-  phone: string | null;
-  addressLine1: string | null;
-  addressLine2: string | null;
-  city: string | null;
-  stateCode: string | null;
-  pincode: string | null;
-  invoiceTerms: string | null;
-  version: number;
-}
-
-export type ConfigScope = 'PLATFORM' | 'ORGANIZATION' | 'COMPANY' | 'STORE' | 'USER';
+export type ConfigScope = 'PLATFORM' | 'ORGANIZATION' | 'STORE' | 'USER';
 
 export interface EffectiveConfig {
   key: string;
@@ -300,8 +232,6 @@ export interface ConfigHistoryEntry {
 export type SubscriptionState = 'ACTIVE' | 'ENDED' | 'NONE';
 
 export interface SubscriptionLimits {
-  maxOrganizations: number | null;
-  maxCompanies: number | null;
   maxStores: number | null;
   maxUsers: number | null;
   storageLimitMb: number | null;
@@ -316,8 +246,6 @@ export interface SubscriptionSummary {
   /** exclusive: the period's last day is the day before */
   endsAt: string | null;
   limits: SubscriptionLimits | null;
-  organizationsUsed: number;
-  companiesUsed: number;
   storesUsed: number;
   usersUsed: number;
   state: SubscriptionState;
@@ -367,8 +295,10 @@ export interface TenantOwner {
 export interface TenantOrganization {
   id: string;
   name: string;
+  legalName: string | null;
+  pan: string | null;
   status: string;
-  companies: number;
+  gstRegistrations: number;
   stores: number;
   members: number;
   owner: TenantOwner;
@@ -427,8 +357,6 @@ export interface Plan {
   code: string;
   name: string;
   description: string | null;
-  maxOrganizations: number | null;
-  maxCompanies: number | null;
   maxStores: number | null;
   maxUsers: number | null;
   storageLimitMb: number | null;
@@ -505,7 +433,6 @@ export interface PlatformDashboard {
   subscriptionsNone: number;
   expiringIn7Days: number;
   expiringIn30Days: number;
-  organizations: number;
   stores: number;
   users: number;
   newTenantsThisMonth: number;
@@ -518,24 +445,17 @@ export interface DashboardStoreRow {
   id: string;
   code: string;
   name: string;
-  companyId: string;
-  companyName: string;
   city: string | null;
   stateCode: string | null;
   gstin: string | null;
-  warehouseEnabled: boolean;
   status: string;
-  branches: number;
 }
 
 export interface OwnerDashboard {
-  scope: { level: string; organizationId: string; companyId: string | null; storeId: string | null };
+  scope: { level: string; organizationId: string; storeId: string | null };
   kpis: {
-    companies: number;
     stores: number;
     activeStores: number;
-    warehouseEnabledStores: number;
-    branches: number;
     gstRegistrations: number;
     members: number;
   };
@@ -555,7 +475,6 @@ export interface OwnerDashboard {
 
 export interface OnboardingStatus {
   organizationId: string;
-  companies: number;
   gstRegistrations: number;
   stores: number;
   steps: { key: string; label: string; done: boolean }[];
@@ -580,7 +499,7 @@ export interface NotificationList {
 
 // ---------------------------------------------------------------- Phase 2: users, roles, invitations
 
-export type ScopeType = 'ORGANIZATION' | 'COMPANY' | 'STORE';
+export type ScopeType = 'ORGANIZATION' | 'STORE';
 
 export interface PageResult<T> {
   items: T[];
@@ -612,13 +531,11 @@ export interface RoleAssignment {
   id: string;
   scopeType: ScopeType;
   scopeId: string | null;
-  companyId: string | null;
   storeId: string | null;
   scopeName: string;
   roleId: string;
   roleCode: string;
   roleName: string;
-  roleSystem: boolean;
   roleStatus: string;
 }
 
@@ -633,23 +550,17 @@ export interface Permission {
   code: string;
   name: string;
   description: string | null;
-  moduleCode: string;
   category: string;
-  /** Narrowest role level the permission can be granted at. */
-  scopeLevel: ScopeType;
 }
 
+/** A built-in role (roles are fixed in this release). */
 export interface Role {
   id: string;
   code: string;
   name: string;
   description: string | null;
   scopeLevel: ScopeType;
-  system: boolean;
-  status: 'ACTIVE' | 'INACTIVE';
-  permissions: string[];
-  assignedMembers: number;
-  version: number;
+  permissions: Permission[];
 }
 
 export interface Invitation {

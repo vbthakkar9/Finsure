@@ -36,7 +36,7 @@ export function PlatformDashboardPage() {
             <StatCard label="Ended (read-only)" value={data.subscriptionsEnded} icon={<EventBusyOutlinedIcon />}
               hint={`${data.subscriptionsActive} in force · ${data.subscriptionsNone} not started`} />
             <StatCard label="Payments this month" value={formatMoney(data.paymentsThisMonth)} icon={<PaymentsOutlinedIcon />}
-              hint={`${data.organizations} organizations · ${data.stores} stores · ${data.users} users`} />
+              hint={`${data.stores} stores · ${data.users} users`} />
           </Box>
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: '3fr 2fr' } }}>
             <Card>

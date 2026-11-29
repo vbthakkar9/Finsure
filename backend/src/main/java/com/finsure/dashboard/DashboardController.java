@@ -17,7 +17,7 @@ public class DashboardController {
 
     private final DashboardService dashboardService;
 
-    @Operation(summary = "Owner dashboard for the selected scope (headers: organization, optional company/store)")
+    @Operation(summary = "Owner dashboard for the selected scope (headers: organization, optional store)")
     @GetMapping("/owner")
     @PreAuthorize("@commonAuthorizationService.hasPermission(authentication, 'DASHBOARD_VIEW')")
     public ApiResponse<DashboardService.OwnerDashboard> owner() {

@@ -20,7 +20,7 @@ vi.mock('@/api/endpoints', async (orig) => {
 const PREFIX: ConfigAdminItem = {
   key: 'billing.invoice_prefix', moduleCode: 'PHARMACY', category: 'BILLING', name: 'Invoice prefix', description: null,
   dataType: 'STRING', allowedValues: null, minValue: null, maxValue: null,
-  allowedScopes: ['COMPANY', 'ORGANIZATION', 'PLATFORM', 'STORE'], userOverridable: false, sensitive: false,
+  allowedScopes: ['ORGANIZATION', 'PLATFORM', 'STORE'], userOverridable: false, sensitive: false,
   defaultValue: 'INV', value: 'SB', source: 'STORE', sourceId: 's2',
   settableHere: true, overriddenHere: true, version: 3, canEdit: true,
 };
@@ -32,7 +32,6 @@ const CHAIN: ConfigChain = {
   levels: [
     { scope: 'PLATFORM', scopeId: null, scopeName: null, allowed: true, value: null, updatedAt: null, updatedBy: null, winner: false },
     { scope: 'ORGANIZATION', scopeId: 'o1', scopeName: 'Sharma Medicals', allowed: true, value: 'ORG', updatedAt: '2026-11-01T10:00:00Z', updatedBy: 'Ravi Sharma', winner: false },
-    { scope: 'COMPANY', scopeId: 'c1', scopeName: 'Sharma Pharma', allowed: true, value: null, updatedAt: null, updatedBy: null, winner: false },
     { scope: 'STORE', scopeId: 's2', scopeName: 'Station Road', allowed: true, value: 'SB', updatedAt: '2026-11-02T10:00:00Z', updatedBy: 'Ravi Sharma', winner: true },
   ],
 };
@@ -57,11 +56,11 @@ describe('ConfigAdmin', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Change' }));
     const chain = await screen.findByRole('list', { name: 'Inheritance chain' });
     const items = within(chain).getAllByRole('listitem');
-    expect(items).toHaveLength(5); // four levels plus the default
-    expect(within(items[3]).getByText('Store: Station Road')).toBeInTheDocument();
-    expect(within(items[3]).getByText('In effect')).toBeInTheDocument();
+    expect(items).toHaveLength(4); // three levels plus the default
+    expect(within(items[2]).getByText('Store: Station Road')).toBeInTheDocument();
+    expect(within(items[2]).getByText('In effect')).toBeInTheDocument();
     expect(within(items[1]).getByText(/ORG · Ravi Sharma/)).toBeInTheDocument();
-    expect(within(items[2]).getByText('Not set')).toBeInTheDocument();
+    expect(within(items[0]).getByText('Not set')).toBeInTheDocument();
     expect(await screen.findByText('Set to SB at store Station Road')).toBeInTheDocument();
   });
 

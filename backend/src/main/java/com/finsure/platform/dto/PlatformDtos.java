@@ -30,7 +30,7 @@ public final class PlatformDtos {
     // ------------------------------------------------------------------ tenants
 
     /**
-     * New tenant with its owner, first organization, company and store, and its first subscription
+     * New tenant with its owner, organization (optionally with its first GSTIN), first store and its first subscription
      * period. Dates are calendar days in the platform time zone; the end date is inclusive.
      */
     public record CreateTenantRequest(
@@ -38,7 +38,7 @@ public final class PlatformDtos {
             @NotBlank @Email @Size(max = 254) String ownerEmail,
             @NotBlank @Size(max = 150) String ownerFullName,
             @Pattern(regexp = "^$|^[+0-9 -]{7,20}$", message = "must be a valid phone number") String ownerMobile,
-            @Size(max = 200) String companyName,
+            @Size(max = 200) String legalName,
             @Size(max = 15) String gstin,
             @Size(max = 200) String storeName,
             @Size(max = 100) String storeCity,
@@ -73,7 +73,7 @@ public final class PlatformDtos {
     }
 
     /** Per-tenant overrides on the current period. Null = the plan value applies. */
-    public record LimitsRequest(@Min(1) Integer maxOrganizations, @Min(1) Integer maxCompanies, @Min(1) Integer maxStores,
+    public record LimitsRequest(@Min(1) Integer maxStores,
                                 @Min(1) Integer maxUsers, @Min(1) Integer storageLimitMb) {
     }
 
@@ -81,14 +81,15 @@ public final class PlatformDtos {
     }
 
     public record TenantRow(UUID id, String code, String name, String status, Instant createdAt, String planName,
-                            SubscriptionState subscriptionState, Instant endsAt, Long daysLeft, long organizations,
+                            SubscriptionState subscriptionState, Instant endsAt, Long daysLeft,
                             long stores, long users, String ownerEmail) {
     }
 
     public record OwnerDto(UUID userId, String email, String fullName, String status) {
     }
 
-    public record OrganizationRow(UUID id, String name, String status, long companies, long stores, long members,
+    public record OrganizationRow(UUID id, String name, String legalName, String pan, String status, long gstRegistrations,
+                                  long stores, long members,
                                   OwnerDto owner) {
     }
 
@@ -112,8 +113,6 @@ public final class PlatformDtos {
             @Pattern(regexp = "^$|^[A-Z][A-Z0-9_]{1,49}$", message = "use capital letters, digits and _") String code,
             @NotBlank @Size(max = 100) String name,
             @Size(max = 500) String description,
-            @Min(1) Integer maxOrganizations,
-            @Min(1) Integer maxCompanies,
             @Min(1) Integer maxStores,
             @Min(1) Integer maxUsers,
             @Min(1) Integer storageLimitMb,
@@ -124,8 +123,8 @@ public final class PlatformDtos {
             Long version) {
     }
 
-    public record PlanDto(UUID id, String code, String name, String description, Integer maxOrganizations,
-                          Integer maxCompanies, Integer maxStores, Integer maxUsers, Integer storageLimitMb,
+    public record PlanDto(UUID id, String code, String name, String description,
+                          Integer maxStores, Integer maxUsers, Integer storageLimitMb,
                           BigDecimal price, String currencyCode, String billingPeriod, boolean active,
                           List<String> modules, long tenantsUsing, long version) {
     }
@@ -169,7 +168,7 @@ public final class PlatformDtos {
 
     public record PlatformDashboard(long tenantsActive, long tenantsSuspended, long subscriptionsActive,
                                     long subscriptionsEnded, long subscriptionsNone, long expiringIn7Days,
-                                    long expiringIn30Days, long organizations, long stores, long users,
+                                    long expiringIn30Days, long stores, long users,
                                     long newTenantsThisMonth, BigDecimal paymentsThisMonth, List<MonthAmount> paymentsByMonth,
                                     List<ExpiringRow> expiring) {
     }

@@ -20,7 +20,7 @@ test('owner invites a store operator, who sees only that store until suspended',
   await page.getByRole('link', { name: 'Onboarding' }).click();
   await page.locator('input[name="stores.0.store.name"]').fill('Team Second Store');
   await page.getByRole('button', { name: 'Create 1 store' }).click();
-  await expect(page.getByText('1 store(s) added')).toBeVisible();
+  await expect(page.getByText('1 store added')).toBeVisible();
 
   // Invite.
   await page.getByRole('link', { name: 'Users' }).click();

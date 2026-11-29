@@ -29,7 +29,7 @@ public class MeController {
     private final MeService meService;
     private final ProfileService profileService;
 
-    @Operation(summary = "Organizations, companies and stores the user can access (drives the context selector)")
+    @Operation(summary = "Organizations and stores the user can access (drives the context selector)")
     @GetMapping("/context")
     public ApiResponse<List<MeService.OrgNode>> context() {
         return ApiResponse.ok(meService.contextTree(SecurityUtils.currentUserId()));

@@ -6,14 +6,12 @@ import com.finsure.audit.AuditService;
 import com.finsure.common.api.PageResponse;
 import com.finsure.common.exception.BusinessException;
 import com.finsure.common.security.Tokens;
-import com.finsure.company.CompanyService;
-import com.finsure.company.dto.CompanyDtos.CreateCompanyRequest;
-import com.finsure.company.entity.Company;
 import com.finsure.config.FinsureProperties;
 import com.finsure.notification.NotificationSender;
 import com.finsure.notification.NotificationService;
 import com.finsure.notification.TemplateRenderer;
 import com.finsure.organization.OrganizationService;
+import com.finsure.organization.dto.OrganizationDtos.GstRegistrationRequest;
 import com.finsure.organization.entity.Organization;
 import com.finsure.platform.dto.PlatformDtos.CreateTenantRequest;
 import com.finsure.platform.dto.PlatformDtos.OrganizationRow;
@@ -55,7 +53,7 @@ import java.util.UUID;
 
 /**
  * Tenant management for platform administrators. Tenants are created here (there is no public
- * self-registration): tenant, first subscription period, owner account, organization, company and
+ * self-registration): tenant, first subscription period, owner account, organization (with an optional first GSTIN) and
  * first store in one transaction. A new owner receives a set-password link; an existing account is
  * linked and notified.
  */
@@ -90,7 +88,6 @@ public class PlatformTenantService {
     private final SubscriptionService subscriptionService;
     private final PlatformSubscriptionService subscriptionAdmin;
     private final OrganizationService organizationService;
-    private final CompanyService companyService;
     private final StoreService storeService;
     private final AccountSetupService accountSetupService;
     private final NotificationService notificationService;
@@ -119,7 +116,6 @@ public class PlatformTenantService {
                            COALESCE(cur.plan_name, lst.plan_name) AS plan_name,
                            CASE WHEN cur.id IS NOT NULL THEN 'ACTIVE' WHEN lst.id IS NOT NULL THEN 'ENDED' ELSE 'NONE' END AS state,
                            COALESCE(cur.ends_at, lst.ends_at) AS ends_at, cur.ends_at AS current_ends_at,
-                           (SELECT count(*) FROM organizations o WHERE o.tenant_id = t.id AND o.status <> 'CLOSED') AS orgs,
                            (SELECT count(*) FROM stores s WHERE s.tenant_id = t.id AND s.status = 'ACTIVE') AS stores,
                            (SELECT count(DISTINCT om.user_id) FROM organization_members om
                              WHERE om.tenant_id = t.id AND om.status IN ('ACTIVE', 'SUSPENDED')) AS users,
@@ -143,7 +139,7 @@ public class PlatformTenantService {
                             rs.getString("status"), rs.getTimestamp("created_at").toInstant(), rs.getString("plan_name"),
                             SubscriptionState.valueOf(rs.getString("state")), ends == null ? null : ends.toInstant(),
                             currentEnds == null ? null : calendar.daysUntil(currentEnds.toInstant()),
-                            rs.getLong("orgs"), rs.getLong("stores"), rs.getLong("users"), rs.getString("owner_email"));
+                            rs.getLong("stores"), rs.getLong("users"), rs.getString("owner_email"));
                 });
         long totalItems = total == null ? 0 : total;
         return new PageResponse<>(items, safePage, safeSize, totalItems, (int) ((totalItems + safeSize - 1) / safeSize));
@@ -171,8 +167,8 @@ public class PlatformTenantService {
                         rs.getString("method"), rs.getString("reference"), rs.getString("notes"),
                         rs.getString("recorded_by"), rs.getTimestamp("created_at").toInstant()));
         List<OrganizationRow> orgs = jdbc.query("""
-                        SELECT o.id, o.name, o.status,
-                               (SELECT count(*) FROM companies c WHERE c.organization_id = o.id AND c.status = 'ACTIVE') AS companies,
+                        SELECT o.id, o.name, o.legal_name, o.pan, o.status,
+                               (SELECT count(*) FROM organization_gst_registrations g WHERE g.organization_id = o.id AND g.status = 'ACTIVE') AS gst,
                                (SELECT count(*) FROM stores s WHERE s.organization_id = o.id AND s.status = 'ACTIVE') AS stores,
                                (SELECT count(*) FROM organization_members om WHERE om.organization_id = o.id
                                  AND om.status IN ('ACTIVE', 'SUSPENDED')) AS members,
@@ -181,8 +177,9 @@ public class PlatformTenantService {
                         LEFT JOIN user_profiles pr ON pr.user_id = u.id
                         WHERE o.tenant_id = :tenantId ORDER BY o.created_at""",
                 new MapSqlParameterSource("tenantId", tenantId),
-                (rs, i) -> new OrganizationRow(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("status"),
-                        rs.getLong("companies"), rs.getLong("stores"), rs.getLong("members"),
+                (rs, i) -> new OrganizationRow(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("legal_name"),
+                        rs.getString("pan"), rs.getString("status"),
+                        rs.getLong("gst"), rs.getLong("stores"), rs.getLong("members"),
                         new OwnerDto(rs.getObject("owner_id", UUID.class), rs.getString("owner_email"),
                                 rs.getString("owner_name"), rs.getString("owner_status"))));
         return new TenantDetail(tenant.getId(), tenant.getCode(), tenant.getName(), tenant.getStatus(), tenant.getCreatedAt(),
@@ -218,16 +215,17 @@ public class PlatformTenantService {
             subscriptionAdmin.insertPayment(tenant.getId(), periodId, request.payment(), actor);
         }
 
-        // Plan limits are at least 1, so the first organization, company and store always fit.
-        Organization org = organizationService.createInternal(tenant.getId(), businessName, owner.getId(),
-                subscriptionService.planModules(request.planId()));
-        String companyName = StringUtils.hasText(request.companyName()) ? request.companyName().trim() : businessName;
-        Company company = companyService.createInternal(tenant.getId(), org.getId(),
-                new CreateCompanyRequest(companyName, companyName, null, null, request.gstin(), null));
+        // Plan limits are at least 1, so the first store always fits.
+        Organization org = organizationService.createInternal(tenant.getId(), businessName, request.legalName(),
+                owner.getId(), subscriptionService.planModules(request.planId()));
+        if (StringUtils.hasText(request.gstin())) {
+            organizationService.addGstRegistrationInternal(org,
+                    new GstRegistrationRequest(request.gstin(), null, null, null, null, true));
+        }
         String storeName = StringUtils.hasText(request.storeName()) ? request.storeName().trim() : "Main Store";
-        storeService.createInternal(company, new StoreDetails(storeName, null, "RETAIL", null,
+        storeService.createInternal(tenant.getId(), org.getId(), new StoreDetails(storeName, null, "RETAIL", null,
                 request.drugLicenseNumber(), request.ownerMobile(), null, null, null, request.storeCity(), null,
-                request.storeStateCode(), request.storePincode(), false));
+                request.storeStateCode(), request.storePincode()));
 
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("ownerEmail", email);

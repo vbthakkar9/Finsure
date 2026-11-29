@@ -51,7 +51,7 @@ public abstract class AbstractIntegrationTest {
     @MockitoBean
     protected NotificationSender notificationSender;
 
-    protected record Owner(String email, UUID userId, UUID orgId, UUID companyId, UUID storeId, Cookie cookie) {
+    protected record Owner(String email, UUID userId, UUID orgId, UUID storeId, Cookie cookie) {
     }
 
     protected static String uniqueEmail(String prefix) {
@@ -89,9 +89,17 @@ public abstract class AbstractIntegrationTest {
         return platformAdminCookie;
     }
 
-    /** The seeded TRIAL plan (limits: 1 organization, 3 companies, 5 stores, 15 users). */
+    /** A test plan (5 stores, 15 users, Pharmacy and Accounting), created on first use. */
     protected UUID testPlanId() {
-        return jdbc.queryForObject("SELECT id FROM subscription_plans WHERE code = 'TRIAL'", UUID.class);
+        jdbc.update("""
+                INSERT INTO subscription_plans (code, name, max_stores, max_users, storage_limit_mb, price, billing_period)
+                VALUES ('TEST_STANDARD', 'Test standard', 5, 15, 1024, 0, 'YEARLY') ON CONFLICT (code) DO NOTHING""");
+        UUID id = jdbc.queryForObject("SELECT id FROM subscription_plans WHERE code = 'TEST_STANDARD'", UUID.class);
+        jdbc.update("""
+                INSERT INTO subscription_plan_modules (plan_id, module_code)
+                SELECT ?, code FROM module_definitions WHERE code IN ('PLATFORM', 'PHARMACY', 'ACCOUNTING')
+                ON CONFLICT (plan_id, module_code) DO NOTHING""", id);
+        return id;
     }
 
     /**
@@ -120,9 +128,8 @@ public abstract class AbstractIntegrationTest {
         JsonNode data = data(result);
         UUID userId = UUID.fromString(data.get("userId").asText());
         UUID orgId = UUID.fromString(data.get("organizations").get(0).get("id").asText());
-        UUID companyId = jdbc.queryForObject("SELECT id FROM companies WHERE organization_id = ?", UUID.class, orgId);
         UUID storeId = jdbc.queryForObject("SELECT id FROM stores WHERE organization_id = ?", UUID.class, orgId);
-        return new Owner(email, userId, orgId, companyId, storeId, cookie);
+        return new Owner(email, userId, orgId, storeId, cookie);
     }
 
     protected MvcResult completeAccountSetup(String token, String password) throws Exception {
@@ -169,26 +176,17 @@ public abstract class AbstractIntegrationTest {
                 ON CONFLICT (store_id, user_id) DO NOTHING""", tenantId, storeId, userId);
         jdbc.update("""
                 INSERT INTO user_store_roles (tenant_id, store_id, user_id, role_id)
-                SELECT ?, ?, ?, id FROM roles WHERE code = ? AND is_system""", tenantId, storeId, userId, roleCode);
-    }
-
-    protected void assignCompanyRole(UUID tenantId, UUID companyId, UUID userId, String roleCode) {
-        jdbc.update("""
-                INSERT INTO company_members (tenant_id, company_id, user_id, status) VALUES (?, ?, ?, 'ACTIVE')
-                ON CONFLICT (company_id, user_id) DO NOTHING""", tenantId, companyId, userId);
-        jdbc.update("""
-                INSERT INTO user_company_roles (tenant_id, company_id, user_id, role_id)
-                SELECT ?, ?, ?, id FROM roles WHERE code = ? AND is_system""", tenantId, companyId, userId, roleCode);
+                SELECT ?, ?, ?, id FROM roles WHERE code = ?""", tenantId, storeId, userId, roleCode);
     }
 
     protected void assignOrgRole(UUID tenantId, UUID orgId, UUID userId, String roleCode) {
         jdbc.update("""
                 INSERT INTO user_roles (tenant_id, organization_id, user_id, role_id)
-                SELECT ?, ?, ?, id FROM roles WHERE code = ? AND is_system""", tenantId, orgId, userId, roleCode);
+                SELECT ?, ?, ?, id FROM roles WHERE code = ?""", tenantId, orgId, userId, roleCode);
     }
 
     protected UUID systemRoleId(String code) {
-        return jdbc.queryForObject("SELECT id FROM roles WHERE code = ? AND is_system", UUID.class, code);
+        return jdbc.queryForObject("SELECT id FROM roles WHERE code = ?", UUID.class, code);
     }
 
     /** Creates an active member with the given organization-level system role and logs them in. */
@@ -222,7 +220,7 @@ public abstract class AbstractIntegrationTest {
         body.put("roleId", systemRoleId(roleCode));
         body.put("scopeType", scopeType);
         body.put("scopeId", scopeId);
-        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null, null)
+        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null)
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
                 .andExpect(status().isCreated());
         return lastEmailToken(email);
@@ -245,31 +243,27 @@ public abstract class AbstractIntegrationTest {
         return jdbc.queryForObject("SELECT tenant_id FROM organizations WHERE id = ?", UUID.class, orgId);
     }
 
-    /** Creates an additional store for the owner through the API and returns its id. */
-    protected UUID createStore(Owner owner, UUID companyId, String name, boolean warehouseEnabled) throws Exception {
+    /** Creates an additional store (in Gujarat) for the owner through the API and returns its id. */
+    protected UUID createStore(Owner owner, String name) throws Exception {
         Map<String, Object> store = new java.util.HashMap<>();
         store.put("name", name);
         store.put("city", "Surat");
         store.put("stateCode", "24");
-        store.put("warehouseEnabled", warehouseEnabled);
-        MvcResult result = mvc.perform(withContext(post("/api/v1/stores"), owner.cookie(), owner.orgId(), null, null)
+        MvcResult result = mvc.perform(withContext(post("/api/v1/stores"), owner.cookie(), owner.orgId(), null)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("companyId", companyId, "store", store))))
+                        .content(json.writeValueAsString(store)))
                 .andExpect(status().isCreated())
                 .andReturn();
         return UUID.fromString(data(result).get("id").asText());
     }
 
     protected static MockHttpServletRequestBuilder withContext(MockHttpServletRequestBuilder builder, Cookie cookie,
-                                                               UUID orgId, UUID companyId, UUID storeId) {
+                                                               UUID orgId, UUID storeId) {
         if (cookie != null) {
             builder.cookie(cookie);
         }
         if (orgId != null) {
             builder.header("X-Organization-Id", orgId.toString());
-        }
-        if (companyId != null) {
-            builder.header("X-Company-Id", companyId.toString());
         }
         if (storeId != null) {
             builder.header("X-Store-Id", storeId.toString());

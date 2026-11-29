@@ -7,7 +7,6 @@ CREATE TABLE audit_logs (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID,
     organization_id UUID,
-    company_id      UUID,
     store_id        UUID,
     actor_user_id   UUID,
     category        VARCHAR(30)  NOT NULL CHECK (category IN ('SECURITY', 'AUTH', 'CONFIGURATION', 'DATA', 'SYSTEM')),

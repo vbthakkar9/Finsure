@@ -14,7 +14,6 @@ export const http = axios.create({
 /** Business context requested by the UI. The backend validates it against the database. */
 export interface RequestedContext {
   organizationId?: string | null;
-  companyId?: string | null;
   storeId?: string | null;
 }
 
@@ -30,10 +29,9 @@ export function onUnauthorized(handler: () => void) {
 }
 
 http.interceptors.request.use((config) => {
-  const { organizationId, companyId, storeId } = currentContext;
+  const { organizationId, storeId } = currentContext;
   if (organizationId && !config.headers.has('X-Organization-Id')) config.headers.set('X-Organization-Id', organizationId);
   if (storeId && !config.headers.has('X-Store-Id')) config.headers.set('X-Store-Id', storeId);
-  else if (companyId && !config.headers.has('X-Company-Id')) config.headers.set('X-Company-Id', companyId);
   return config;
 });
 

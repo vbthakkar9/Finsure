@@ -19,8 +19,8 @@ public final class MemberDtos {
                             Instant joinedAt, Instant lastLoginAt, List<RoleBadge> roles) {
     }
 
-    public record AssignmentDto(UUID id, String scopeType, UUID scopeId, UUID companyId, UUID storeId, String scopeName,
-                                UUID roleId, String roleCode, String roleName, boolean roleSystem, String roleStatus) {
+    public record AssignmentDto(UUID id, String scopeType, UUID scopeId, UUID storeId, String scopeName,
+                                UUID roleId, String roleCode, String roleName, String roleStatus) {
     }
 
     public record MemberDetailDto(MemberDto member, List<AssignmentDto> assignments, boolean manageable) {

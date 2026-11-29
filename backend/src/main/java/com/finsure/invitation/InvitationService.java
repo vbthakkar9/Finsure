@@ -57,7 +57,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Invitations into an organization with one initial role at organization, company or store
+ * Invitations into an organization with one initial role at organization or store
  * scope. Tokens are 256-bit random values, stored only as SHA-256 hashes, single use and valid
  * for security.invitation_ttl_hours. Accepting creates the account (new email) or links the
  * existing account (after confirming its password), then starts a session.
@@ -68,9 +68,8 @@ public class InvitationService {
 
     private static final String SELECT_INVITATION = """
             SELECT i.id, i.tenant_id, i.organization_id, i.email, i.full_name, i.role_id, r.name AS role_name, r.code AS role_code,
-                   r.is_system AS role_system, r.status AS role_status, i.scope_type, i.scope_id, i.status,
+                   r.status AS role_status, i.scope_type, i.scope_id, i.status,
                    CASE i.scope_type WHEN 'ORGANIZATION' THEN o.name
-                                     WHEN 'COMPANY' THEN (SELECT c.name FROM companies c WHERE c.id = i.scope_id)
                                      ELSE (SELECT s.name || ' (' || s.code || ')' FROM stores s WHERE s.id = i.scope_id) END AS scope_name,
                    CASE WHEN i.status = 'PENDING' AND i.expires_at <= now() THEN 'EXPIRED' ELSE i.status END AS effective_status,
                    i.expires_at, i.created_at, i.accepted_at, o.name AS organization_name,
@@ -107,8 +106,8 @@ public class InvitationService {
         AuthorizedContext ctx = orgContext();
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         ScopeTarget target = assignmentService.resolveScope(ctx.organizationId(), request.scopeType(), request.scopeId());
-        Role role = assignmentService.requireAssignableRole(ctx.organizationId(), request.roleId(), request.scopeType());
-        grantPolicy.assertCanGrantRole(target.contextFor(ctx), role.getId(), role.getCode(), role.isSystem());
+        Role role = assignmentService.requireAssignableRole(request.roleId(), request.scopeType());
+        grantPolicy.assertCanGrantRole(target.contextFor(ctx), role.getId(), role.getCode());
 
         Optional<User> existing = userRepository.findByEmailIgnoreCase(email);
         if (existing.isPresent()) {
@@ -168,9 +167,9 @@ public class InvitationService {
         if (!"PENDING".equals(inv.status()) && !"EXPIRED".equals(inv.status())) {
             throw BusinessException.badRequest("INVITATION_CLOSED", "Only pending or expired invitations can be resent");
         }
-        Role role = assignmentService.requireAssignableRole(ctx.organizationId(), inv.roleId(), ScopeType.valueOf(inv.scopeType()));
+        Role role = assignmentService.requireAssignableRole(inv.roleId(), ScopeType.valueOf(inv.scopeType()));
         ScopeTarget target = assignmentService.resolveScope(ctx.organizationId(), ScopeType.valueOf(inv.scopeType()), inv.scopeId());
-        grantPolicy.assertCanGrantRole(target.contextFor(ctx), role.getId(), role.getCode(), role.isSystem());
+        grantPolicy.assertCanGrantRole(target.contextFor(ctx), role.getId(), role.getCode());
         if ("EXPIRED".equals(inv.effectiveStatus())) {
             // An expired invitation no longer holds a seat.
             jdbc.update("UPDATE organization_invitations SET status = 'EXPIRED' WHERE id = ?", id);
@@ -252,7 +251,7 @@ public class InvitationService {
             throw invalidInvitation();
         }
         ScopeType scope = ScopeType.valueOf(inv.scopeType());
-        Role role = assignmentService.requireAssignableRole(inv.organizationId(), inv.roleId(), scope);
+        Role role = assignmentService.requireAssignableRole(inv.roleId(), scope);
         ScopeTarget target = assignmentService.resolveScope(inv.organizationId(), scope, inv.scopeId());
 
         assignmentService.addOrganizationMember(inv.tenantId(), inv.organizationId(), user.getId(), false, user.getId());
@@ -334,7 +333,7 @@ public class InvitationService {
 
     private int ttlHours(AuthorizedContext ctx) {
         return configurationService.getInt("security.invitation_ttl_hours",
-                new ConfigChain(null, null, null, ctx.organizationId()));
+                new ConfigChain(null, null, ctx.organizationId()));
     }
 
     private void send(InvitationDto inv, String token, int ttlHours) {
@@ -369,7 +368,7 @@ public class InvitationService {
     }
 
     private record InvitationRow(UUID id, UUID tenantId, UUID organizationId, String email, String fullName, UUID roleId,
-                                 String roleName, String roleCode, boolean roleSystem, String roleStatus, String scopeType,
+                                 String roleName, String roleCode, String roleStatus, String scopeType,
                                  UUID scopeId, String scopeName, String status, String effectiveStatus, Instant expiresAt,
                                  Instant createdAt, Instant acceptedAt, String organizationName, String invitedByName) {
 
@@ -383,7 +382,7 @@ public class InvitationService {
         return new InvitationRow(rs.getObject("id", UUID.class), rs.getObject("tenant_id", UUID.class),
                 rs.getObject("organization_id", UUID.class), rs.getString("email"), rs.getString("full_name"),
                 rs.getObject("role_id", UUID.class), rs.getString("role_name"), rs.getString("role_code"),
-                rs.getBoolean("role_system"), rs.getString("role_status"), rs.getString("scope_type"),
+                rs.getString("role_status"), rs.getString("scope_type"),
                 rs.getObject("scope_id", UUID.class), rs.getString("scope_name"),
                 rs.getString("status"), rs.getString("effective_status"), rs.getTimestamp("expires_at").toInstant(),
                 rs.getTimestamp("created_at").toInstant(),

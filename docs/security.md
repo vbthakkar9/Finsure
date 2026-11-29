@@ -64,8 +64,8 @@ require a platform administrator. There is no public self-registration.
 * **Access**: `/api/v1/platform/**` is restricted in `SecurityConfig` to platform administrators
   (`users.is_platform_admin`, read from the database per request) and every platform service
   re-checks it (`PlatformGuard`). Platform administrators get no permissions inside tenants.
-* **Tenant creation**: tenant, first subscription period, owner account, organization, company and
-  first store in one transaction. A new owner is created PENDING (cannot sign in) and receives a
+* **Tenant creation**: tenant, first subscription period, owner account, organization (with an
+  optional first GSTIN) and first store in one transaction. A new owner is created PENDING (cannot sign in) and receives a
   set-password link (`account_setup_tokens`: 256-bit token, SHA-256 stored, single use, expires
   per `security.account_setup_ttl_hours`). An existing account is linked and notified.
 * **Suspension** (`tenants.status = SUSPENDED`) blocks all members on the next request (the
@@ -88,35 +88,42 @@ endpoints are guarded by a write permission (checked when this rule was introduc
 
 | Concept | Table | Notes |
 |---|---|---|
-| Permission | `permissions` | code + `module_code` (module-specific permissions for pharmacy, hospital ...) |
-| Role | `roles` | system templates (`tenant_id` NULL) or organization-specific; `scope_level` ORGANIZATION / COMPANY / STORE |
-| Role grants | `role_permissions` | |
-| Organization role | `user_roles` | applies to every company/store of the organization |
-| Company role | `user_company_roles` + `company_members` | applies to the company and its stores |
+| Permission | `permissions` | code + `module_code`; `scope_level` (ORGANIZATION or STORE) and `is_read_only` |
+| Role | `roles` | built-in only, read-only (`GET /roles`); `scope_level` ORGANIZATION or STORE |
+| Role grants | `role_permissions` | fixed by the seed migration |
+| Organization role | `user_roles` | applies to the organization and every store |
 | Store role | `user_store_roles` + `store_members` | applies to that store only |
 
-System roles: `OWNER`, `ORG_ADMIN` (organization); `COMPANY_MANAGER`, `ACCOUNTANT` (company);
-`STORE_MANAGER`, `BILLING_OPERATOR` (store). Since Phase 2, organizations can also create custom
-roles (`roles.organization_id` set). System roles are read-only and can be cloned.
+Built-in roles:
 
-Effective permissions at a store = permissions of (organization roles ∪ company roles for the
-store's company ∪ store roles), restricted to modules enabled for the organization. Every check is
-one SQL query (see `AuthorizationRepository`). Nothing is cached.
+| Role | Level | Permissions |
+|---|---|---|
+| `OWNER` | organization | everything; the only role that can grant or revoke OWNER |
+| `ORG_ADMIN` (Administrator) | organization | everything except granting OWNER or managing owners |
+| `ACCOUNTANT` | organization | read access to the organization and all stores (view permissions) |
+| `STORE_MANAGER` | store | view and manage the store and its settings, dashboard |
+| `BILLING_OPERATOR` | store | view the store, dashboard |
 
-### Granting rules (Phase 2, `RoleGrantPolicy`)
+Custom roles were removed in the simplification. New roles are added by migration when a module
+needs them.
 
-All role, invitation and member changes go through one component:
+Effective permissions at a store = permissions of (organization roles ∪ store roles), restricted
+to modules enabled for the organization and, after the subscription ends, to read-only
+permissions. Every check is one SQL query (see `AuthorizationRepository`). Nothing is cached.
+
+### Granting rules (`RoleGrantPolicy`)
+
+All invitation, assignment and member changes go through one component:
 
 | Rule | Enforcement |
 |---|---|
-| **Scope rule** | `permissions.scope_level` is the narrowest role level a permission can be granted at. ORGANIZATION-level permissions (organization, users, roles, subscription) are only allowed in organization roles; COMPANY-level ones (companies, audit) in organization or company roles; STORE-level ones in any role. |
-| **No escalation** | Creating or editing a role, inviting with a role, assigning or revoking a role: the actor must currently hold every affected permission at the target scope (fresh DB query). Only holders of the OWNER role may grant or revoke OWNER. |
-| **Protected members** | Nobody changes their own membership or roles. The organization owner (`organization_members.is_owner`) cannot be suspended, removed or re-roled by others. A member whose organization-role permissions exceed the actor's cannot be managed by that actor. |
-| **Role ownership** | A role is usable only in its own organization (or is a system role). Role ids of other organizations behave as unknown (404). |
+| **Level rule** | A role is assignable only at its own level: organization roles to the organization, store roles to one store (`ROLE_SCOPE_MISMATCH`). |
+| **No escalation** | Inviting with a role, assigning or revoking a role: the actor must currently hold every permission of the role at the target level (fresh DB query). Only holders of the OWNER role may grant or revoke OWNER. |
+| **Protected members** | Nobody changes their own membership or roles. The organization owner (`organization_members.is_owner`) cannot be suspended, removed or re-roled by others. A member holding OWNER can only be managed by another owner. A member whose organization-role permissions exceed the actor's cannot be managed by that actor. |
 
-Role edits, deactivation, membership suspension and role revocation take effect on the affected
-user's next request, because every check reads the current tables. When a user is left without any
-active membership (and is not a platform administrator), their sessions are revoked as well.
+Membership suspension and role revocation take effect on the affected user's next request,
+because every check reads the current tables. When a user is left without any active membership
+(and is not a platform administrator), their sessions are revoked as well.
 
 ### Invitations
 
@@ -140,7 +147,7 @@ active membership (and is not a platform administrator), their sessions are revo
 applies the policy, ends the user's other sessions and keeps the current one; recorded as
 `PASSWORD_CHANGED` in `login_audit_logs`).
 
-### Modules, features and configuration (Phase 3)
+### Modules and configuration
 
 * **Module enablement** (`PUT /organizations/{id}/modules/{code}`) requires `MODULE_MANAGE` in that
   organization (granted to OWNER and ORG_ADMIN). A module can only be enabled when it is available
@@ -148,18 +155,15 @@ applies the policy, ends the user's other sessions and keeps the current one; re
   query already ignores permissions of modules that are not enabled, so disabling a module removes
   its permissions on the next request (no cache). Its settings are hidden and cannot be written
   (`MODULE_DISABLED`).
-* **Feature switches** (`MULTI_COMPANY`, `BRANCHES`, `WAREHOUSES`) are enforced in the services that
-  create or reactivate the affected records (`FEATURE_DISABLED`), including bulk onboarding. The UI
-  only hides the actions. A feature of a disabled module is off.
 * **Configuration administration** (`/configurations/view`, `/keys/{key}/chain`, `/history`) checks
-  `CONFIG_VIEW` at the explicitly requested organization, company or store via
+  `CONFIG_VIEW` at the explicitly requested organization or store via
   `BusinessContextResolver` (ids from another tenant give 403); PLATFORM requires a platform
   administrator; personal preferences are never part of these views. Writes still check the
   setting's `required_permission` at the target level. `expectedVersion` (-1 = no override
   existed) turns concurrent changes into 409 `CONFIG_CONFLICT`.
 * **Audit**: sensitive settings are always audited. Other settings are audited while
   `audit.configuration_changes_enabled` resolves to true for the changed level; switching it is
-  itself sensitive and always recorded. Module and feature changes are always audited.
+  itself sensitive and always recorded. Module changes are always audited.
 
 ## Explicit exclusions (initial release, by requirement)
 

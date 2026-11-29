@@ -21,7 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The single, centralized authorization component for all modules (pharmacy now, hospital later).
+ * The single, centralized authorization component for all modules.
  *
  * <p>Every check:
  * <ol>
@@ -95,19 +95,11 @@ public class CommonAuthorizationService {
                 .isPresent();
     }
 
-    /** The user holds at least one role effective for the company (organization or company role). */
-    public boolean hasCompanyAccess(Authentication authentication, UUID companyId) {
-        return userId(authentication)
-                .flatMap(uid -> contextResolver.forCompany(uid, companyId))
-                .map(ctx -> repository.hasAnyEffectiveRole(ctx.userId(), ctx.organizationId(), ctx.companyId(), null))
-                .orElse(false);
-    }
-
-    /** The user holds at least one role effective for the store (organization, company or store role). */
+    /** The user holds at least one role effective for the store (organization or store role). */
     public boolean hasStoreAccess(Authentication authentication, UUID storeId) {
         return userId(authentication)
                 .flatMap(uid -> contextResolver.forStore(uid, storeId))
-                .map(ctx -> repository.hasAnyEffectiveRole(ctx.userId(), ctx.organizationId(), ctx.companyId(), ctx.storeId()))
+                .map(ctx -> repository.hasAnyEffectiveRole(ctx.userId(), ctx.organizationId(), ctx.storeId()))
                 .orElse(false);
     }
 
@@ -116,13 +108,6 @@ public class CommonAuthorizationService {
                 .flatMap(uid -> contextResolver.forOrganization(uid, organizationId))
                 .map(ctx -> check(ctx, permission, true))
                 .orElseGet(() -> deniedUnknown(authentication, ScopeType.ORGANIZATION, organizationId, permission));
-    }
-
-    public boolean hasCompanyPermission(Authentication authentication, UUID companyId, String permission) {
-        return userId(authentication)
-                .flatMap(uid -> contextResolver.forCompany(uid, companyId))
-                .map(ctx -> check(ctx, permission, true))
-                .orElseGet(() -> deniedUnknown(authentication, ScopeType.COMPANY, companyId, permission));
     }
 
     public boolean hasStorePermission(Authentication authentication, UUID storeId, String permission) {
@@ -142,17 +127,12 @@ public class CommonAuthorizationService {
 
     /** Effective permission codes in an already-validated context (fresh DB query). */
     public Set<String> effectivePermissions(AuthorizedContext ctx) {
-        return repository.effectivePermissions(ctx.userId(), ctx.organizationId(), ctx.companyId(), ctx.storeId());
+        return repository.effectivePermissions(ctx.userId(), ctx.organizationId(), ctx.storeId());
     }
 
     /** Store ids of the context's organization that the user may access (fresh DB query). */
     public Set<UUID> accessibleStoreIds(AuthorizedContext ctx) {
         return new java.util.HashSet<>(repository.accessibleStoreIds(ctx.userId(), ctx.organizationId()));
-    }
-
-    /** Company ids where the user has organization- or company-level access (fresh DB query). */
-    public Set<UUID> fullyAccessibleCompanyIds(AuthorizedContext ctx) {
-        return new java.util.HashSet<>(repository.fullyAccessibleCompanyIds(ctx.userId(), ctx.organizationId()));
     }
 
     public boolean can(AuthorizedContext ctx, String permission) {
@@ -176,7 +156,7 @@ public class CommonAuthorizationService {
     // ------------------------------------------------------------------
 
     private boolean check(AuthorizedContext ctx, String permission, boolean audit) {
-        boolean allowed = repository.hasPermission(ctx.userId(), ctx.organizationId(), ctx.companyId(), ctx.storeId(), permission);
+        boolean allowed = repository.hasPermission(ctx.userId(), ctx.organizationId(), ctx.storeId(), permission);
         if (!allowed && audit) {
             recordDenial(ctx, permission);
             // Read-only mode: explain why a change is refused instead of a plain 403.
@@ -210,7 +190,6 @@ public class CommonAuthorizationService {
         safeAudit(AuditEvent.builder()
                 .tenantId(ctx.tenantId())
                 .organizationId(ctx.organizationId())
-                .companyId(ctx.companyId())
                 .storeId(ctx.storeId())
                 .actorUserId(ctx.userId())
                 .category(AuditCategory.SECURITY)

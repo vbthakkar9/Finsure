@@ -89,11 +89,11 @@ public class PlatformSubscriptionService {
                 .orElseThrow(() -> BusinessException.badRequest("NO_CURRENT_PERIOD",
                         "Limits apply to the current period. Renew the subscription first."));
         jdbc.update("""
-                        UPDATE tenant_subscriptions SET override_max_organizations = ?, override_max_companies = ?,
+                        UPDATE tenant_subscriptions SET
                                override_max_stores = ?, override_max_users = ?, override_storage_limit_mb = ?,
                                updated_at = now(), updated_by = ?, version = version + 1
                         WHERE id = ?""",
-                request.maxOrganizations(), request.maxCompanies(), request.maxStores(), request.maxUsers(),
+                request.maxStores(), request.maxUsers(),
                 request.storageLimitMb(), actor, current.id());
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("periodId", current.id());

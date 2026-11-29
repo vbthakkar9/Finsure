@@ -86,7 +86,7 @@ public class SecurityConfig {
             CorsConfiguration cors = new CorsConfiguration();
             cors.setAllowedOrigins(origins);
             cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-            cors.setAllowedHeaders(List.of("Content-Type", "X-Organization-Id", "X-Company-Id", "X-Store-Id",
+            cors.setAllowedHeaders(List.of("Content-Type", "X-Organization-Id", "X-Store-Id",
                     "X-Request-Id", "Idempotency-Key"));
             cors.setExposedHeaders(List.of("X-Request-Id"));
             cors.setAllowCredentials(true);

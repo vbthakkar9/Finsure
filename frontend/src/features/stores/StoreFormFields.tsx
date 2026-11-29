@@ -1,6 +1,7 @@
 import { Box, Stack } from '@mui/material';
 import type { Control, FieldValues, Path } from 'react-hook-form';
-import { FormSelect, FormSwitch, FormTextField, StateSelect } from '@/components/forms/FormFields';
+import { FormSelect, FormTextField, StateSelect } from '@/components/forms/FormFields';
+import { stateName } from '@/utils/indianStates';
 import { STORE_TYPES } from '@/validations/schemas';
 import type { GstRegistration } from '@/types/api';
 
@@ -8,11 +9,10 @@ import type { GstRegistration } from '@/types/api';
  * Store fields used by create/edit dialogs and the onboarding wizard.
  * `prefix` lets the same fields live inside an array form (e.g. "stores.0.store").
  */
-export function StoreFormFields<T extends FieldValues>({ control, prefix, gstRegistrations, showWarehouse = true }: {
+export function StoreFormFields<T extends FieldValues>({ control, prefix, gstRegistrations }: {
   control: Control<T>;
   prefix?: string;
   gstRegistrations?: GstRegistration[];
-  showWarehouse?: boolean;
 }) {
   const n = (field: string) => (prefix ? `${prefix}.${field}` : field) as Path<T>;
   return (
@@ -27,8 +27,10 @@ export function StoreFormFields<T extends FieldValues>({ control, prefix, gstReg
       </Stack>
       {gstRegistrations && gstRegistrations.length > 0 && (
         <FormSelect control={control} name={n('gstRegistrationId')} label="GST registration"
-          helperText="Defaults to the company's primary registration"
-          options={[{ value: '', label: 'Primary registration' }, ...gstRegistrations.map((g) => ({ value: g.id, label: `${g.gstin}${g.primary ? ' (primary)' : ''}` }))]} />
+          helperText="Automatic uses the GSTIN of the store's state (or the primary GSTIN when no state is given)"
+          options={[{ value: '', label: 'Automatic' }, ...gstRegistrations.filter((g) => g.status === 'ACTIVE').map((g) => ({
+            value: g.id, label: `${g.gstin} · ${stateName(g.stateCode)}${g.primary ? ' (primary)' : ''}`,
+          }))]} />
       )}
       <FormTextField control={control} name={n('addressLine1')} label="Address" />
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
@@ -40,12 +42,11 @@ export function StoreFormFields<T extends FieldValues>({ control, prefix, gstReg
         <FormTextField control={control} name={n('phone')} label="Phone" />
         <FormTextField control={control} name={n('email')} label="Email" type="email" />
       </Stack>
-      {showWarehouse && <FormSwitch control={control} name={n('warehouseEnabled')} label="Use separate warehouse stock locations" />}
     </Stack>
   );
 }
 
 export const EMPTY_STORE = {
   name: '', code: '', storeType: 'RETAIL' as const, gstRegistrationId: '', drugLicenseNumber: '', phone: '', email: '',
-  addressLine1: '', addressLine2: '', city: '', district: '', stateCode: '', pincode: '', warehouseEnabled: false,
+  addressLine1: '', addressLine2: '', city: '', district: '', stateCode: '', pincode: '',
 };

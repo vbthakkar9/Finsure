@@ -37,7 +37,7 @@ public class ConfigurationController {
     private final ConfigurationService configurationService;
     private final BusinessContextResolver contextResolver;
 
-    @Operation(summary = "Effective configuration for the selected organization/company/store and the current user")
+    @Operation(summary = "Effective configuration for the selected organization or store and the current user")
     @GetMapping("/effective")
     @PreAuthorize("@commonAuthorizationService.hasPermission(authentication, 'CONFIG_VIEW')")
     public ApiResponse<List<EffectiveConfigDto>> effective() {

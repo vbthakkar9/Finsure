@@ -39,11 +39,11 @@ public class AuditService {
     private void insert(AuditEvent e) {
         ClientInfo client = ClientInfo.current();
         jdbcTemplate.update("""
-                        INSERT INTO audit_logs (tenant_id, organization_id, company_id, store_id, actor_user_id, category,
+                        INSERT INTO audit_logs (tenant_id, organization_id, store_id, actor_user_id, category,
                                                 action, entity_type, entity_id, outcome, before_data, after_data, details,
                                                 ip_address, user_agent, request_id)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?)""",
-                e.tenantId(), e.organizationId(), e.companyId(), e.storeId(),
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?)""",
+                e.tenantId(), e.organizationId(), e.storeId(),
                 e.actorUserId() != null ? e.actorUserId() : SecurityUtils.currentUserIdOptional().orElse(null),
                 e.category().name(), e.action(), e.entityType(), e.entityId(),
                 (e.outcome() != null ? e.outcome() : AuditOutcome.SUCCESS).name(),

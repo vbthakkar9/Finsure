@@ -64,7 +64,7 @@ describe('plan modules', () => {
     const m = selectableModules([
       { code: 'PLATFORM', name: 'Platform', core: true, available: true },
       { code: 'PHARMACY', name: 'Pharmacy', core: false, available: true },
-      { code: 'HOSPITAL', name: 'Hospital', core: false, available: false },
+      { code: 'REPORTS', name: 'Reports', core: false, available: false },
     ]);
     expect(m.map((x) => x.locked)).toEqual([true, false, true]);
   });

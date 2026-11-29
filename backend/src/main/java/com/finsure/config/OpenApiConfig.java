@@ -21,7 +21,7 @@ public class OpenApiConfig {
                         .description("""
                                 Finsure healthcare ERP. Authentication uses a server-side session cookie \
                                 obtained from POST /api/v1/auth/login. Business context is requested with the \
-                                X-Organization-Id, X-Company-Id and X-Store-Id headers and is always validated \
+                                X-Organization-Id and X-Store-Id headers and is always validated \
                                 against the database."""))
                 .components(new Components().addSecuritySchemes("sessionCookie",
                         new SecurityScheme().type(SecurityScheme.Type.APIKEY).in(SecurityScheme.In.COOKIE).name(cookieName)))

@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Phase 3: store receipt profile and company profile (not inherited settings). */
+/** Phase 3: store receipt profile and organization profile (not inherited settings). */
 class ProfileSettingsIT extends AbstractIntegrationTest {
 
     @Test
@@ -64,12 +64,14 @@ class ProfileSettingsIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void companyProfile() throws Exception {
-        Owner owner = registerOwner("Company Profile Pharma");
-        String path = "/api/v1/companies/" + owner.companyId() + "/settings";
+    void organizationProfile() throws Exception {
+        Owner owner = registerOwner("Org Profile Pharma");
+        String path = "/api/v1/organizations/" + owner.orgId();
         long version = getJson(owner.cookie(), path).get("version").asLong();
 
         Map<String, Object> body = new HashMap<>();
+        body.put("name", "Org Profile Pharma");
+        body.put("businessType", "PROPRIETORSHIP");
         body.put("email", "accounts@example.com");
         body.put("city", "Ahmedabad");
         body.put("stateCode", "24");
@@ -83,7 +85,7 @@ class ProfileSettingsIT extends AbstractIntegrationTest {
         body.put("pincode", "012345");
         putJson(owner.cookie(), path, body).andExpect(status().isBadRequest());
 
-        Owner other = registerOwner("Company Profile Other");
+        Owner other = registerOwner("Org Profile Other");
         mvc.perform(get(path).cookie(other.cookie())).andExpect(status().isForbidden());
     }
 

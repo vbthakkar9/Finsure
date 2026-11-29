@@ -149,11 +149,10 @@ export function PaymentDialog({ tenantId, period, onClose }: { tenantId: string;
 
 const limitField = z.string().trim().regex(/^$|^[1-9][0-9]{0,6}$/, 'A whole number from 1, or empty');
 const limitsSchema = z.object({
-  maxOrganizations: limitField, maxCompanies: limitField, maxStores: limitField, maxUsers: limitField, storageLimitMb: limitField,
+  maxStores: limitField, maxUsers: limitField, storageLimitMb: limitField,
 });
 type LimitsForm = z.infer<typeof limitsSchema>;
 const LIMIT_FIELDS: { name: keyof LimitsForm; label: string }[] = [
-  { name: 'maxOrganizations', label: 'Organizations' }, { name: 'maxCompanies', label: 'Companies' },
   { name: 'maxStores', label: 'Stores' }, { name: 'maxUsers', label: 'Users' }, { name: 'storageLimitMb', label: 'Storage (MB)' },
 ];
 
@@ -163,7 +162,6 @@ export function LimitsDialog({ tenantId, period, onClose }: { tenantId: string; 
   const { control, handleSubmit } = useForm<LimitsForm>({
     resolver: zodResolver(limitsSchema),
     defaultValues: {
-      maxOrganizations: toText(period.overrides.maxOrganizations), maxCompanies: toText(period.overrides.maxCompanies),
       maxStores: toText(period.overrides.maxStores), maxUsers: toText(period.overrides.maxUsers),
       storageLimitMb: toText(period.overrides.storageLimitMb),
     },
@@ -173,7 +171,7 @@ export function LimitsDialog({ tenantId, period, onClose }: { tenantId: string; 
     mutationFn: (v: LimitsForm) => {
       const n = (s: string) => (s.trim() ? Number(s) : null);
       const limits: SubscriptionLimits = {
-        maxOrganizations: n(v.maxOrganizations), maxCompanies: n(v.maxCompanies), maxStores: n(v.maxStores),
+        maxStores: n(v.maxStores),
         maxUsers: n(v.maxUsers), storageLimitMb: n(v.storageLimitMb),
       };
       return platformApi.setLimits(tenantId, limits);

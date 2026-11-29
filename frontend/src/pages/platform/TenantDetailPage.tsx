@@ -85,8 +85,6 @@ export function TenantDetailPage() {
           <CardHeader title="Usage" titleTypographyProps={{ variant: 'h6' }} />
           <CardContent>
             <Stack spacing={1.5}>
-              <Usage label="Organizations" used={s.organizationsUsed} limit={s.limits?.maxOrganizations ?? null} />
-              <Usage label="Companies" used={s.companiesUsed} limit={s.limits?.maxCompanies ?? null} />
               <Usage label="Stores" used={s.storesUsed} limit={s.limits?.maxStores ?? null} />
               <Usage label="Users" used={s.usersUsed} limit={s.limits?.maxUsers ?? null} />
             </Stack>
@@ -110,7 +108,7 @@ export function TenantDetailPage() {
                   </Box>
                 ),
               },
-              { key: 'companies', header: 'Companies', align: 'right', value: (o) => o.companies, render: (o) => o.companies },
+              { key: 'gst', header: 'GSTINs', align: 'right', value: (o) => o.gstRegistrations, render: (o) => o.gstRegistrations },
               { key: 'stores', header: 'Stores', align: 'right', value: (o) => o.stores, render: (o) => o.stores },
               { key: 'members', header: 'Members', align: 'right', value: (o) => o.members, render: (o) => o.members },
               {

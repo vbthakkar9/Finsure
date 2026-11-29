@@ -28,7 +28,6 @@ class ModuleEnablementIT extends AbstractIntegrationTest {
         assertThat(pharmacy.get("enabled").asBoolean()).isTrue();
         assertThat(pharmacy.get("inPlan").asBoolean()).isTrue();
         assertThat(module(modules, "PLATFORM").get("core").asBoolean()).isTrue();
-        assertThat(module(modules, "HOSPITAL").get("available").asBoolean()).isFalse();
 
         toggleModule(owner.cookie(), owner.orgId(), "PHARMACY", false).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.enabled", is(false)));
@@ -59,17 +58,15 @@ class ModuleEnablementIT extends AbstractIntegrationTest {
         Owner owner = registerOwner("Plan Module Pharma");
         toggleModule(owner.cookie(), owner.orgId(), "PLATFORM", false)
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code", is("MODULE_CORE")));
-        toggleModule(owner.cookie(), owner.orgId(), "HOSPITAL", true)
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code", is("MODULE_NOT_AVAILABLE")));
         toggleModule(owner.cookie(), owner.orgId(), "NOPE", true).andExpect(status().isNotFound());
 
         // Remove ACCOUNTING from this tenant's plan: it can be turned off but not on again.
         UUID tenant = tenantOf(owner.orgId());
         UUID planId = jdbc.queryForObject("SELECT plan_id FROM tenant_subscriptions WHERE tenant_id = ?", UUID.class, tenant);
         UUID customPlan = jdbc.queryForObject("""
-                INSERT INTO subscription_plans (code, name, max_organizations, max_companies, max_stores, max_users,
+                INSERT INTO subscription_plans (code, name, max_stores, max_users,
                                                 storage_limit_mb, price, billing_period)
-                SELECT 'T' || substr(md5(random()::text), 1, 10), 'Test plan', max_organizations, max_companies, max_stores,
+                SELECT 'T' || substr(md5(random()::text), 1, 10), 'Test plan', max_stores,
                        max_users, storage_limit_mb, price, 'MONTHLY'
                 FROM subscription_plans WHERE id = ? RETURNING id""", UUID.class, planId);
         jdbc.update("""
@@ -93,8 +90,8 @@ class ModuleEnablementIT extends AbstractIntegrationTest {
                 VALUES (?, 'Test ledger', 'ACCOUNTING', 'TEST', 'ORGANIZATION')""", code);
         try {
             UUID role = jdbc.queryForObject("""
-                    INSERT INTO roles (tenant_id, organization_id, code, name, scope_level)
-                    VALUES (?, ?, 'LEDGER_TEST', 'Ledger test', 'ORGANIZATION') RETURNING id""", UUID.class, tenant, owner.orgId());
+                    INSERT INTO roles (code, name, scope_level)
+                    VALUES (?, 'Ledger test', 'ORGANIZATION') RETURNING id""", UUID.class, code);
             jdbc.update("INSERT INTO role_permissions (role_id, permission_id) SELECT ?, id FROM permissions WHERE code = ?",
                     role, code);
             jdbc.update("INSERT INTO user_roles (tenant_id, organization_id, user_id, role_id) VALUES (?, ?, ?, ?)",
@@ -106,8 +103,10 @@ class ModuleEnablementIT extends AbstractIntegrationTest {
             toggleModule(owner.cookie(), owner.orgId(), "ACCOUNTING", true).andExpect(status().isOk());
             assertThat(permissions(owner)).contains(code);
         } finally {
+            jdbc.update("DELETE FROM user_roles WHERE role_id IN (SELECT id FROM roles WHERE code = ?)", code);
             jdbc.update("DELETE FROM role_permissions WHERE permission_id = (SELECT id FROM permissions WHERE code = ?)", code);
             jdbc.update("DELETE FROM permissions WHERE code = ?", code);
+            jdbc.update("DELETE FROM roles WHERE code = ?", code);
         }
     }
 
@@ -123,7 +122,7 @@ class ModuleEnablementIT extends AbstractIntegrationTest {
         String managerEmail = uniqueEmail("mod-manager");
         UUID manager = createUser(managerEmail);
         addOrgMember(tenant, owner.orgId(), manager);
-        assignCompanyRole(tenant, owner.companyId(), manager, "COMPANY_MANAGER");
+        assignStoreRole(tenant, owner.storeId(), manager, "STORE_MANAGER");
         Cookie managerCookie = login(managerEmail, PASSWORD);
         toggleModule(managerCookie, owner.orgId(), "ACCOUNTING", true).andExpect(status().isForbidden());
         // Members can still read which modules are on.
@@ -131,7 +130,7 @@ class ModuleEnablementIT extends AbstractIntegrationTest {
                 .andExpect(status().isOk());
 
         toggleModule(other.cookie(), owner.orgId(), "ACCOUNTING", true).andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/organizations/" + owner.orgId() + "/features").cookie(other.cookie()))
+        mvc.perform(get("/api/v1/organizations/" + owner.orgId() + "/modules").cookie(other.cookie()))
                 .andExpect(status().isForbidden());
         assertThat(module(modules(owner), "ACCOUNTING").get("enabled").asBoolean()).isFalse();
     }
@@ -165,14 +164,14 @@ class ModuleEnablementIT extends AbstractIntegrationTest {
 
     private java.util.List<String> effectiveKeys(Owner owner) throws Exception {
         JsonNode list = data(mvc.perform(withContext(get("/api/v1/configurations/effective"), owner.cookie(),
-                owner.orgId(), null, null)).andExpect(status().isOk()).andReturn());
+                owner.orgId(), null)).andExpect(status().isOk()).andReturn());
         java.util.List<String> keys = new java.util.ArrayList<>();
         list.forEach(c -> keys.add(c.get("key").asText()));
         return keys;
     }
 
     private java.util.List<String> permissions(Owner owner) throws Exception {
-        JsonNode data = data(mvc.perform(withContext(get("/api/v1/me/permissions"), owner.cookie(), owner.orgId(), null, null))
+        JsonNode data = data(mvc.perform(withContext(get("/api/v1/me/permissions"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isOk()).andReturn());
         java.util.List<String> codes = new java.util.ArrayList<>();
         data.get("permissions").forEach(p -> codes.add(p.asText()));

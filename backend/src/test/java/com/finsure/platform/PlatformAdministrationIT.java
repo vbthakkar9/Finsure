@@ -67,7 +67,7 @@ class PlatformAdministrationIT extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(update)))
                 .andExpect(status().isConflict());
 
-        // The TRIAL plan is used by tenants: delete refused. The unused plan can be deleted.
+        // The test plan is used by tenants: delete refused. The unused plan can be deleted.
         mvc.perform(delete("/api/v1/platform/plans/" + testPlanId()).cookie(platformAdmin()))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code", is("PLAN_IN_USE")));
         mvc.perform(delete("/api/v1/platform/plans/" + id).cookie(platformAdmin())).andExpect(status().isOk());
@@ -193,8 +193,6 @@ class PlatformAdministrationIT extends AbstractIntegrationTest {
         Map<String, Object> plan = new HashMap<>();
         plan.put("code", code);
         plan.put("name", name);
-        plan.put("maxOrganizations", 2);
-        plan.put("maxCompanies", 4);
         plan.put("maxStores", 10);
         plan.put("maxUsers", 25);
         plan.put("price", 2999);

@@ -145,7 +145,7 @@ public class ConfigurationService {
                 .filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet()));
 
         List<ChainLevel> levels = new ArrayList<>();
-        for (ConfigScope level : List.of(ConfigScope.PLATFORM, ConfigScope.ORGANIZATION, ConfigScope.COMPANY, ConfigScope.STORE)) {
+        for (ConfigScope level : List.of(ConfigScope.PLATFORM, ConfigScope.ORGANIZATION, ConfigScope.STORE)) {
             UUID id = chain.idFor(level);
             if (level != ConfigScope.PLATFORM && id == null) {
                 continue;
@@ -179,7 +179,7 @@ public class ConfigurationService {
             if (isPlatformAdmin()) {
                 levels.add(new ConfigurationRepository.ScopeRef(ConfigScope.PLATFORM, null));
             }
-            for (ConfigScope level : List.of(ConfigScope.ORGANIZATION, ConfigScope.COMPANY, ConfigScope.STORE)) {
+            for (ConfigScope level : List.of(ConfigScope.ORGANIZATION, ConfigScope.STORE)) {
                 if (chain.idFor(level) != null) {
                     levels.add(new ConfigurationRepository.ScopeRef(level, chain.idFor(level)));
                 }
@@ -300,17 +300,11 @@ public class ConfigurationService {
                 if (!userId.equals(scopeId)) {
                     throw new AccessDeniedException("User preferences can only be changed by the user");
                 }
-                return new Target(null, null, new ConfigChain(userId, null, null, null));
+                return new Target(null, null, new ConfigChain(userId, null, null));
             }
             case ORGANIZATION -> {
                 AuthorizedContext ctx = contextResolver.forOrganization(userId, requireId(scopeId))
                         .orElseThrow(() -> new ContextAccessDeniedException(ScopeType.ORGANIZATION, scopeId));
-                authorizationService.require(ctx, permission);
-                return Target.of(ctx);
-            }
-            case COMPANY -> {
-                AuthorizedContext ctx = contextResolver.forCompany(userId, requireId(scopeId))
-                        .orElseThrow(() -> new ContextAccessDeniedException(ScopeType.COMPANY, scopeId));
                 authorizationService.require(ctx, permission);
                 return Target.of(ctx);
             }
@@ -338,7 +332,7 @@ public class ConfigurationService {
         }
         AuthorizedContext ctx = target.context();
         ConfigChain chain = ctx == null ? ConfigChain.PLATFORM
-                : new ConfigChain(null, ctx.storeId(), ctx.companyId(), ctx.organizationId());
+                : new ConfigChain(null, ctx.storeId(), ctx.organizationId());
         return getBoolean(AUDIT_SWITCH, chain);
     }
 
@@ -356,7 +350,6 @@ public class ConfigurationService {
         auditService.record(AuditEvent.builder()
                 .tenantId(target.tenantId())
                 .organizationId(ctx != null ? ctx.organizationId() : null)
-                .companyId(ctx != null ? ctx.companyId() : null)
                 .storeId(ctx != null ? ctx.storeId() : null)
                 .category(AuditCategory.CONFIGURATION)
                 .action(action)
@@ -390,7 +383,7 @@ public class ConfigurationService {
     private record Target(UUID tenantId, AuthorizedContext context, ConfigChain chain) {
         static Target of(AuthorizedContext ctx) {
             return new Target(ctx.tenantId(), ctx,
-                    new ConfigChain(null, ctx.storeId(), ctx.companyId(), ctx.organizationId()));
+                    new ConfigChain(null, ctx.storeId(), ctx.organizationId()));
         }
     }
 }

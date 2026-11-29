@@ -41,7 +41,6 @@ class CommonAuthorizationServiceTest {
     private final UUID userId = UUID.randomUUID();
     private final UUID orgId = UUID.randomUUID();
     private final UUID storeId = UUID.randomUUID();
-    private final UUID companyId = UUID.randomUUID();
     private final UUID tenantId = UUID.randomUUID();
     private FinsureAuthentication auth;
 
@@ -54,22 +53,22 @@ class CommonAuthorizationServiceTest {
 
     @Test
     void grantsWhenDatabaseSaysSoAndQueriesEveryTime() {
-        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, companyId, storeId);
+        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, storeId);
         when(resolver.resolve(userId)).thenReturn(ctx);
-        when(repository.hasPermission(userId, orgId, companyId, storeId, "STORE_VIEW")).thenReturn(true);
+        when(repository.hasPermission(userId, orgId, storeId, "STORE_VIEW")).thenReturn(true);
 
         assertThat(service.hasPermission(auth, "STORE_VIEW")).isTrue();
         assertThat(service.hasPermission(auth, "STORE_VIEW")).isTrue();
         // No caching: the database is consulted on each check.
-        verify(repository, times(2)).hasPermission(userId, orgId, companyId, storeId, "STORE_VIEW");
+        verify(repository, times(2)).hasPermission(userId, orgId, storeId, "STORE_VIEW");
         verify(auditService, never()).recordIndependent(any());
     }
 
     @Test
     void denialIsAudited() {
-        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, null, null);
+        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, null);
         when(resolver.resolve(userId)).thenReturn(ctx);
-        when(repository.hasPermission(userId, orgId, null, null, "ORG_MANAGE")).thenReturn(false);
+        when(repository.hasPermission(userId, orgId, null, "ORG_MANAGE")).thenReturn(false);
 
         assertThat(service.hasPermission(auth, "ORG_MANAGE")).isFalse();
         ArgumentCaptor<AuditEvent> captor = ArgumentCaptor.forClass(AuditEvent.class);
@@ -88,9 +87,9 @@ class CommonAuthorizationServiceTest {
 
     @Test
     void anyAndAllPermissions() {
-        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, null, null);
+        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, null);
         when(resolver.resolve(userId)).thenReturn(ctx);
-        when(repository.effectivePermissions(userId, orgId, null, null)).thenReturn(Set.of("A", "B"));
+        when(repository.effectivePermissions(userId, orgId, null)).thenReturn(Set.of("A", "B"));
 
         assertThat(service.hasAnyPermission(auth, "X", "B")).isTrue();
         assertThat(service.hasAllPermissions(auth, "A", "B")).isTrue();
@@ -102,23 +101,23 @@ class CommonAuthorizationServiceTest {
         when(resolver.forStore(userId, storeId)).thenReturn(Optional.empty());
         assertThat(service.hasStoreAccess(auth, storeId)).isFalse();
 
-        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, companyId, storeId);
+        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, storeId);
         when(resolver.forStore(userId, storeId)).thenReturn(Optional.of(ctx));
-        when(repository.hasAnyEffectiveRole(userId, orgId, companyId, storeId)).thenReturn(true);
+        when(repository.hasAnyEffectiveRole(userId, orgId, storeId)).thenReturn(true);
         assertThat(service.hasStoreAccess(auth, storeId)).isTrue();
     }
 
     @Test
     void requireThrowsAccessDenied() {
-        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, null, null);
-        when(repository.hasPermission(userId, orgId, null, null, "COMPANY_MANAGE")).thenReturn(false);
-        assertThatThrownBy(() -> service.require(ctx, "COMPANY_MANAGE")).isInstanceOf(AccessDeniedException.class);
+        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, null);
+        when(repository.hasPermission(userId, orgId, null, "ORG_MANAGE")).thenReturn(false);
+        assertThatThrownBy(() -> service.require(ctx, "ORG_MANAGE")).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
     void deniedWritePermissionInReadOnlyTenantExplainsTheEndedSubscription() {
-        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, null, null);
-        when(repository.hasPermission(userId, orgId, null, null, "STORE_MANAGE")).thenReturn(false);
+        AuthorizedContext ctx = new AuthorizedContext(userId, tenantId, orgId, null);
+        when(repository.hasPermission(userId, orgId, null, "STORE_MANAGE")).thenReturn(false);
         when(repository.isReadOnlyPermission("STORE_MANAGE")).thenReturn(false);
         when(subscriptionService.isOrganizationActive(orgId)).thenReturn(false);
         assertThatThrownBy(() -> service.require(ctx, "STORE_MANAGE"))

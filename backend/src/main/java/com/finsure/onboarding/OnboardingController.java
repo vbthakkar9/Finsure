@@ -30,7 +30,7 @@ public class OnboardingController {
         return ApiResponse.ok(onboardingService.status());
     }
 
-    @Operation(summary = "Add several stores at once, optionally creating companies (one transaction)")
+    @Operation(summary = "Add several stores at once (one transaction)")
     @PostMapping("/stores")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<AddStoresResponse> addStores(@Valid @RequestBody AddStoresRequest request) {

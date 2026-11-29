@@ -37,13 +37,9 @@ class SubscriptionLifecycleIT extends AbstractIntegrationTest {
         assertThat(permissions).contains("STORE_VIEW", "DASHBOARD_VIEW", "USER_SESSION_REVOKE").doesNotContain("STORE_MANAGE", "USER_MANAGE");
 
         // Every change is refused with a clear reason.
-        addBranch(owner).andExpect(status().isPaymentRequired()).andExpect(jsonPath("$.error.code", is("SUBSCRIPTION_ENDED")));
+        addStore(owner).andExpect(status().isPaymentRequired()).andExpect(jsonPath("$.error.code", is("SUBSCRIPTION_ENDED")));
         mvc.perform(put("/api/v1/configurations/ORGANIZATION/" + owner.orgId() + "/billing.invoice_prefix").cookie(owner.cookie())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"value\":\"X\"}"))
-                .andExpect(status().isPaymentRequired());
-        mvc.perform(post("/api/v1/stores").cookie(owner.cookie()).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("companyId", owner.companyId(),
-                                "store", Map.of("name", "Nope", "warehouseEnabled", false)))))
                 .andExpect(status().isPaymentRequired());
         mvc.perform(post("/api/v1/invitations").cookie(owner.cookie()).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("email", uniqueEmail("late"), "roleId", systemRoleId("BILLING_OPERATOR"),
@@ -67,7 +63,7 @@ class SubscriptionLifecycleIT extends AbstractIntegrationTest {
                 "method", "BANK_TRANSFER", "reference", "NEFT-778")).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.subscription.state", is("ACTIVE")))
                 .andExpect(jsonPath("$.data.payments.length()", is(1)));
-        addBranch(owner).andExpect(status().isCreated());
+        addStore(owner).andExpect(status().isCreated());
         assertThat(permissions(owner)).contains("STORE_MANAGE");
     }
 
@@ -79,7 +75,7 @@ class SubscriptionLifecycleIT extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Customer request\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.subscription.state", is("ENDED")));
-        addBranch(owner).andExpect(status().isPaymentRequired());
+        addStore(owner).andExpect(status().isPaymentRequired());
         mvc.perform(post("/api/v1/platform/tenants/" + tenantId + "/subscriptions/cancel").cookie(platformAdmin()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code", is("NO_CURRENT_PERIOD")));
     }
@@ -128,10 +124,7 @@ class SubscriptionLifecycleIT extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"maxStores\":1}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.subscription.limits.maxStores", is(1)));
-        mvc.perform(post("/api/v1/stores").cookie(owner.cookie()).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("companyId", owner.companyId(),
-                                "store", Map.of("name", "Too many", "warehouseEnabled", false)))))
-                .andExpect(status().isUnprocessableEntity());
+        addStore(owner).andExpect(status().isUnprocessableEntity());
 
         // A plan without ACCOUNTING: renewing onto it switches the module off for the organization.
         UUID platformOnly = jdbc.queryForObject("""
@@ -166,10 +159,10 @@ class SubscriptionLifecycleIT extends AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
     }
 
-    private ResultActions addBranch(Owner owner) throws Exception {
-        return mvc.perform(post("/api/v1/stores/" + owner.storeId() + "/branches").cookie(owner.cookie())
+    private ResultActions addStore(Owner owner) throws Exception {
+        return mvc.perform(post("/api/v1/stores").cookie(owner.cookie())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("code", "B" + System.nanoTime() % 100000, "name", "Branch"))));
+                .content(json.writeValueAsString(Map.of("name", "Store " + System.nanoTime() % 100000))));
     }
 
     private List<String> permissions(Owner owner) throws Exception {

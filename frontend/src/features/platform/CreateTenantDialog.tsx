@@ -14,7 +14,7 @@ import { PaymentFields, formatMoney, toPayment, todayIso } from './shared';
 const blank = (v?: string) => (v && v.trim() ? v.trim() : undefined);
 
 /**
- * New tenant: owner, business (organization, company, first store) and the first subscription
+ * New tenant: owner, business (organization with an optional first GSTIN, first store) and the first subscription
  * period. A new owner receives an email link to choose their password.
  */
 export function CreateTenantDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (t: TenantDetail) => void }) {
@@ -25,7 +25,7 @@ export function CreateTenantDialog({ onClose, onCreated }: { onClose: () => void
   const { control, handleSubmit, watch } = useForm<CreateTenantForm>({
     resolver: zodResolver(createTenantSchema),
     defaultValues: {
-      businessName: '', ownerFullName: '', ownerEmail: '', ownerMobile: '', gstin: '', storeName: '', storeCity: '',
+      businessName: '', ownerFullName: '', ownerEmail: '', ownerMobile: '', legalName: '', gstin: '', storeName: '', storeCity: '',
       storeStateCode: '', storePincode: '', drugLicenseNumber: '', planId: '', startDate: todayIso(),
       endDate: dayjs().add(1, 'year').subtract(1, 'day').format('YYYY-MM-DD'), notes: '',
       recordPayment: false, amount: '', paidOn: todayIso(), method: 'UPI', reference: '',
@@ -37,7 +37,7 @@ export function CreateTenantDialog({ onClose, onCreated }: { onClose: () => void
   const mutation = useMutation({
     mutationFn: (v: CreateTenantForm) => platformApi.createTenant({
       businessName: v.businessName.trim(), ownerFullName: v.ownerFullName.trim(), ownerEmail: v.ownerEmail.trim(),
-      ownerMobile: blank(v.ownerMobile), gstin: blank(v.gstin), storeName: blank(v.storeName), storeCity: blank(v.storeCity),
+      ownerMobile: blank(v.ownerMobile), legalName: blank(v.legalName), gstin: blank(v.gstin), storeName: blank(v.storeName), storeCity: blank(v.storeCity),
       storeStateCode: blank(v.storeStateCode), storePincode: blank(v.storePincode), planId: v.planId,
       startDate: v.startDate, endDate: v.endDate, notes: blank(v.notes), payment: toPayment(v),
     }),
@@ -73,6 +73,8 @@ export function CreateTenantDialog({ onClose, onCreated }: { onClose: () => void
             <Typography variant="subtitle2">Business and first store</Typography>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <FormTextField control={control} name="businessName" label="Business name" required fullWidth />
+              <FormTextField control={control} name="legalName" label="Legal name (optional)" fullWidth
+                helperText="As registered for GST and PAN" />
               <FormTextField control={control} name="gstin" label="GSTIN (optional)" fullWidth inputProps={{ style: { textTransform: 'uppercase' } }} />
             </Stack>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>

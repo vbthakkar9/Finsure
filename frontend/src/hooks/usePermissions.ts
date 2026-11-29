@@ -23,8 +23,8 @@ export function usePermissions() {
 }
 
 /**
- * Organization-level permissions (ignores the selected company/store). Role administration is
- * checked at organization level by the backend, so the escalation hints use this set.
+ * Organization-level permissions (ignores the selected store). Creating stores and other
+ * organization-wide actions are checked at organization level by the backend.
  */
 export function useOrganizationPermissions() {
   const { ready, selection } = useBusinessContext();

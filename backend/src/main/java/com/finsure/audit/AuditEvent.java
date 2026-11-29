@@ -12,7 +12,6 @@ import java.util.UUID;
 public record AuditEvent(
         UUID tenantId,
         UUID organizationId,
-        UUID companyId,
         UUID storeId,
         UUID actorUserId,
         AuditCategory category,

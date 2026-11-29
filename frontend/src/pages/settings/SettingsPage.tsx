@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { ConfigAdmin } from '@/features/configuration/ConfigAdmin';
 import { configLevels, defaultLevel, levelKey, type ConfigLevel } from '@/features/configuration/levels';
 
-const LEVEL_PREFIX: Record<string, string> = { ORGANIZATION: 'Organization', COMPANY: 'Company', STORE: 'Store' };
+const LEVEL_PREFIX: Record<string, string> = { ORGANIZATION: 'Organization', STORE: 'Store' };
 
 /**
  * Configuration administration. The level is chosen here, independent of the top-bar selection,
@@ -27,8 +27,8 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings"
-        subtitle="Choose the level to configure. A store uses its own value, else its company's, else the organization's, else the platform default." />
-      {!level ? <Alert severity="info">No organization, company or store is available to configure.</Alert> : (
+        subtitle="Choose the level to configure. A store uses its own value, else the organization's, else the platform default." />
+      {!level ? <Alert severity="info">No organization or store is available to configure.</Alert> : (
         <>
           <Box sx={{ mb: 2, maxWidth: 480 }}>
             <TextField select fullWidth label="Configure" value={levelKey(level)} onChange={(e) => setChosen(e.target.value)}

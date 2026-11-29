@@ -14,7 +14,7 @@ public final class ConfigAdminDtos {
     private ConfigAdminDtos() {
     }
 
-    /** The effective configuration as seen at one explicit level (organization, company, store or platform). */
+    /** The effective configuration as seen at one explicit level (organization, store or platform). */
     public record ScopeView(ConfigScope scope, UUID scopeId, String scopeName, List<AdminItem> items) {
     }
 

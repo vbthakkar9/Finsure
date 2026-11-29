@@ -1,9 +1,9 @@
 -- =====================================================================
--- V4: Configuration engine, profile settings, module enablement, sequences
+-- V4: Configuration engine, store profile, module enablement, sequences
 --
 -- Resolution order for a key (most specific wins):
---   USER (only if definition.user_overridable) -> STORE -> COMPANY
---   -> ORGANIZATION -> PLATFORM value -> definition.default_value
+--   USER (only if definition.user_overridable) -> STORE -> ORGANIZATION
+--   -> PLATFORM value -> definition.default_value
 -- A scope is only honoured if it is listed in definition.allowed_scopes.
 -- =====================================================================
 
@@ -22,14 +22,14 @@ CREATE TABLE configuration_definitions (
     default_value       JSONB        NOT NULL,
     allowed_scopes      VARCHAR(20)[] NOT NULL,
     user_overridable    BOOLEAN      NOT NULL DEFAULT FALSE,
-    is_sensitive        BOOLEAN      NOT NULL DEFAULT FALSE, -- sensitive = value masked in reads, audited
+    is_sensitive        BOOLEAN      NOT NULL DEFAULT FALSE, -- sensitive = always audited
     required_permission VARCHAR(100) NOT NULL DEFAULT 'CONFIG_MANAGE',
     display_order       INTEGER      NOT NULL DEFAULT 0,
     created_at          TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at          TIMESTAMPTZ  NOT NULL DEFAULT now(),
     CONSTRAINT uq_configuration_definitions_key UNIQUE (config_key),
     CONSTRAINT ck_configuration_definitions_scopes CHECK (
-        allowed_scopes <@ ARRAY['PLATFORM', 'ORGANIZATION', 'COMPANY', 'STORE', 'USER']::VARCHAR(20)[]
+        allowed_scopes <@ ARRAY['PLATFORM', 'ORGANIZATION', 'STORE', 'USER']::VARCHAR(20)[]
         AND cardinality(allowed_scopes) > 0),
     CONSTRAINT ck_configuration_definitions_user CHECK (
         NOT user_overridable OR 'USER' = ANY (allowed_scopes))
@@ -41,7 +41,7 @@ CREATE TABLE configuration_values (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     definition_id UUID        NOT NULL REFERENCES configuration_definitions (id),
     tenant_id     UUID REFERENCES tenants (id),
-    scope_type    VARCHAR(20) NOT NULL CHECK (scope_type IN ('PLATFORM', 'ORGANIZATION', 'COMPANY', 'STORE', 'USER')),
+    scope_type    VARCHAR(20) NOT NULL CHECK (scope_type IN ('PLATFORM', 'ORGANIZATION', 'STORE', 'USER')),
     scope_id      UUID,
     value         JSONB       NOT NULL,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -52,7 +52,7 @@ CREATE TABLE configuration_values (
     CONSTRAINT ck_configuration_values_scope CHECK (
         (scope_type = 'PLATFORM' AND scope_id IS NULL AND tenant_id IS NULL)
         OR (scope_type = 'USER' AND scope_id IS NOT NULL AND tenant_id IS NULL)
-        OR (scope_type IN ('ORGANIZATION', 'COMPANY', 'STORE') AND scope_id IS NOT NULL AND tenant_id IS NOT NULL))
+        OR (scope_type IN ('ORGANIZATION', 'STORE') AND scope_id IS NOT NULL AND tenant_id IS NOT NULL))
 );
 CREATE UNIQUE INDEX uq_configuration_values_scoped ON configuration_values (definition_id, scope_type, scope_id)
     WHERE scope_id IS NOT NULL;
@@ -61,72 +61,7 @@ CREATE UNIQUE INDEX uq_configuration_values_platform ON configuration_values (de
 CREATE INDEX ix_configuration_values_scope ON configuration_values (scope_type, scope_id);
 CREATE INDEX ix_configuration_values_tenant ON configuration_values (tenant_id);
 
--- ---------------------------------------------------------------------
--- Profile settings: structured, non-inherited identity data used on
--- documents (address, contact, branding). Behavioural settings live in
--- the configuration engine above.
--- ---------------------------------------------------------------------
-CREATE TABLE tenant_settings (
-    id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id          UUID         NOT NULL REFERENCES tenants (id),
-    billing_contact    VARCHAR(150),
-    billing_email      VARCHAR(254),
-    billing_phone      VARCHAR(20),
-    created_at         TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    updated_at         TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    created_by         UUID,
-    updated_by         UUID,
-    version            BIGINT       NOT NULL DEFAULT 0,
-    CONSTRAINT uq_tenant_settings_tenant UNIQUE (tenant_id)
-);
-
-CREATE TABLE organization_settings (
-    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id       UUID         NOT NULL,
-    organization_id UUID         NOT NULL,
-    display_name    VARCHAR(200),
-    email           VARCHAR(254),
-    phone           VARCHAR(20),
-    website         VARCHAR(200),
-    address_line1   VARCHAR(200),
-    address_line2   VARCHAR(200),
-    city            VARCHAR(100),
-    state_code      VARCHAR(2) CHECK (state_code IS NULL OR state_code ~ '^[0-9]{2}$'),
-    pincode         VARCHAR(6) CHECK (pincode IS NULL OR pincode ~ '^[1-9][0-9]{5}$'),
-    country_code    VARCHAR(2)   NOT NULL DEFAULT 'IN',
-    logo_attachment_id UUID,
-    created_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    created_by      UUID,
-    updated_by      UUID,
-    version         BIGINT       NOT NULL DEFAULT 0,
-    CONSTRAINT fk_org_settings_org FOREIGN KEY (organization_id, tenant_id) REFERENCES organizations (id, tenant_id),
-    CONSTRAINT uq_org_settings_org UNIQUE (organization_id)
-);
-
-CREATE TABLE company_settings (
-    id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id            UUID         NOT NULL,
-    company_id           UUID         NOT NULL,
-    email                VARCHAR(254),
-    phone                VARCHAR(20),
-    address_line1        VARCHAR(200),
-    address_line2        VARCHAR(200),
-    city                 VARCHAR(100),
-    state_code           VARCHAR(2) CHECK (state_code IS NULL OR state_code ~ '^[0-9]{2}$'),
-    pincode              VARCHAR(6) CHECK (pincode IS NULL OR pincode ~ '^[1-9][0-9]{5}$'),
-    country_code         VARCHAR(2)   NOT NULL DEFAULT 'IN',
-    invoice_terms        TEXT,
-    logo_attachment_id   UUID,
-    created_at           TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    updated_at           TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    created_by           UUID,
-    updated_by           UUID,
-    version              BIGINT       NOT NULL DEFAULT 0,
-    CONSTRAINT fk_company_settings_company FOREIGN KEY (company_id, tenant_id) REFERENCES companies (id, tenant_id),
-    CONSTRAINT uq_company_settings_company UNIQUE (company_id)
-);
-
+-- Store profile printed on receipts (not inherited).
 CREATE TABLE store_settings (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID         NOT NULL,
@@ -144,7 +79,7 @@ CREATE TABLE store_settings (
     CONSTRAINT uq_store_settings_store UNIQUE (store_id)
 );
 
--- Modules enabled for an organization (driven by subscription; HMS later).
+-- Modules enabled for an organization (within its subscription plan).
 CREATE TABLE organization_modules (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID        NOT NULL,
@@ -167,7 +102,7 @@ CREATE TABLE number_sequences (
     id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id      UUID        NOT NULL REFERENCES tenants (id),
     sequence_key   VARCHAR(50) NOT NULL,
-    scope_type     VARCHAR(20) NOT NULL CHECK (scope_type IN ('ORGANIZATION', 'COMPANY', 'STORE', 'GST_REGISTRATION')),
+    scope_type     VARCHAR(20) NOT NULL CHECK (scope_type IN ('ORGANIZATION', 'STORE', 'GST_REGISTRATION')),
     scope_id       UUID        NOT NULL,
     period_key     VARCHAR(10) NOT NULL DEFAULT 'ALL', -- e.g. financial year '2026-27' or 'ALL'
     prefix         VARCHAR(20) NOT NULL DEFAULT '',

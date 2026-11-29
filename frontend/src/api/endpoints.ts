@@ -13,14 +13,10 @@ import type {
   SubscriptionLimits,
   TenantDetail,
   TenantRow,
-  Branch,
-  Company,
-  CompanySettings,
   ConfigChain,
   ConfigHistoryEntry,
   ConfigScope,
   ConfigScopeView,
-  FeatureInfo,
   StoreSettings,
   EffectiveConfig,
   EffectivePermissions,
@@ -35,33 +31,16 @@ import type {
   SessionStatus,
   Store,
   StoreDetailsInput,
-  Warehouse,
   Invitation,
   InvitationPreview,
   Member,
   MemberDetail,
   PageResult,
-  Permission,
   Role,
   RoleAssignment,
   ScopeType,
   SessionInfo,
 } from '@/types/api';
-
-export interface CreateCompanyInput {
-  name: string;
-  legalName?: string;
-  pan?: string;
-  businessType?: string;
-  gstin?: string;
-  registrationType?: string;
-}
-
-export interface OnboardingStoreItem {
-  companyId?: string;
-  newCompany?: CreateCompanyInput;
-  store: StoreDetailsInput;
-}
 
 export const authApi = {
   login: (email: string, password: string) => api.post<Me>('/auth/login', { email, password }),
@@ -80,49 +59,43 @@ export const meApi = {
   permissions: () => api.get<EffectivePermissions>('/me/permissions'),
   preferences: () => api.get<EffectiveConfig[]>('/me/preferences'),
   subscription: () => api.get<SubscriptionBanner>('/me/subscription'),
-  /** Blank company/store headers = organization level, regardless of the selected context. */
-  organizationPermissions: () =>
-    api.get<EffectivePermissions>('/me/permissions', { headers: { 'X-Company-Id': '', 'X-Store-Id': '' } }),
-  storePermissions: (storeId: string) =>
-    api.get<EffectivePermissions>('/me/permissions', { headers: { 'X-Store-Id': storeId, 'X-Company-Id': '' } }),
+  /** A blank store header = organization level, regardless of the selected context. */
+  organizationPermissions: () => api.get<EffectivePermissions>('/me/permissions', { headers: { 'X-Store-Id': '' } }),
+  storePermissions: (storeId: string) => api.get<EffectivePermissions>('/me/permissions', { headers: { 'X-Store-Id': storeId } }),
 };
 
 export const organizationApi = {
   get: (id: string) => api.get<Organization>(`/organizations/${id}`),
-  update: (id: string, body: Partial<Organization> & { name: string; version: number }) =>
-    api.put<Organization>(`/organizations/${id}`, body),
-  create: (name: string) => api.post<Organization>('/organizations', { name }),
+  update: (id: string, body: OrganizationInput) => api.put<Organization>(`/organizations/${id}`, body),
   modules: (id: string) => api.get<ModuleInfo[]>(`/organizations/${id}/modules`),
+  gstRegistrations: (id: string) => api.get<GstRegistration[]>(`/organizations/${id}/gst-registrations`),
+  addGstRegistration: (id: string, body: GstRegistrationInput) =>
+    api.post<GstRegistration>(`/organizations/${id}/gst-registrations`, body),
+  makePrimary: (id: string, registrationId: string) =>
+    api.post<GstRegistration>(`/organizations/${id}/gst-registrations/${registrationId}/make-primary`),
 };
 
-export const companyApi = {
-  list: () => api.get<Company[]>('/companies'),
-  get: (id: string) => api.get<Company>(`/companies/${id}`),
-  create: (input: CreateCompanyInput) => api.post<Company>('/companies', input),
-  update: (id: string, body: Omit<Company, 'id' | 'organizationId' | 'createdAt'>) => api.put<Company>(`/companies/${id}`, body),
-  gstRegistrations: (id: string) => api.get<GstRegistration[]>(`/companies/${id}/gst-registrations`),
-  addGstRegistration: (id: string, body: { gstin: string; legalName?: string; tradeName?: string; registrationType?: string; primary: boolean }) =>
-    api.post<GstRegistration>(`/companies/${id}/gst-registrations`, body),
-};
+export type OrganizationInput = Omit<Organization, 'id' | 'status' | 'ownerUserId' | 'createdAt'>;
+
+export interface GstRegistrationInput {
+  gstin: string;
+  legalName?: string;
+  tradeName?: string;
+  registrationType?: string;
+  primary: boolean;
+}
 
 export const storeApi = {
-  list: (companyId?: string) => api.get<Store[]>('/stores', { params: companyId ? { companyId } : undefined }),
+  list: () => api.get<Store[]>('/stores'),
   get: (id: string) => api.get<Store>(`/stores/${id}`),
-  create: (companyId: string, store: StoreDetailsInput) => api.post<Store>('/stores', { companyId, store }),
+  create: (store: StoreDetailsInput) => api.post<Store>('/stores', store),
   update: (id: string, store: StoreDetailsInput, status: string, version: number) =>
     api.put<Store>(`/stores/${id}`, { store, status, version }),
-  warehouses: (id: string) => api.get<Warehouse[]>(`/stores/${id}/warehouses`),
-  addWarehouse: (id: string, body: { code: string; name: string; addressLine1?: string; city?: string }) =>
-    api.post<Warehouse>(`/stores/${id}/warehouses`, body),
-  branches: (id: string) => api.get<Branch[]>(`/stores/${id}/branches`),
-  addBranch: (id: string, body: { code: string; name: string; addressLine1?: string; city?: string; stateCode?: string; pincode?: string }) =>
-    api.post<Branch>(`/stores/${id}/branches`, body),
 };
 
 export const onboardingApi = {
   status: () => api.get<OnboardingStatus>('/onboarding/status'),
-  addStores: (stores: OnboardingStoreItem[]) =>
-    api.post<{ stores: Store[]; companiesCreated: number }>('/onboarding/stores', { stores }),
+  addStores: (stores: StoreDetailsInput[]) => api.post<{ stores: Store[] }>('/onboarding/stores', { stores }),
 };
 
 export const dashboardApi = {
@@ -152,17 +125,11 @@ export const configApi = {
 export const moduleApi = {
   list: (orgId: string) => api.get<ModuleInfo[]>(`/organizations/${orgId}/modules`),
   set: (orgId: string, code: string, enabled: boolean) => api.put<ModuleInfo>(`/organizations/${orgId}/modules/${code}`, { enabled }),
-  features: (orgId: string) => api.get<FeatureInfo[]>(`/organizations/${orgId}/features`),
-  setFeature: (orgId: string, code: string, enabled: boolean) =>
-    api.put<FeatureInfo>(`/organizations/${orgId}/features/${code}`, { enabled }),
 };
 
 export const profileSettingsApi = {
   store: (storeId: string) => api.get<StoreSettings>(`/stores/${storeId}/settings`),
   updateStore: (storeId: string, body: Omit<StoreSettings, 'storeId'>) => api.put<StoreSettings>(`/stores/${storeId}/settings`, body),
-  company: (companyId: string) => api.get<CompanySettings>(`/companies/${companyId}/settings`),
-  updateCompany: (companyId: string, body: Omit<CompanySettings, 'companyId'>) =>
-    api.put<CompanySettings>(`/companies/${companyId}/settings`, body),
 };
 
 export const notificationApi = {
@@ -190,14 +157,6 @@ export interface InviteInput {
   scopeId?: string | null;
 }
 
-export interface RoleInput {
-  code?: string;
-  name: string;
-  description?: string;
-  scopeLevel: ScopeType;
-  permissions: string[];
-}
-
 export const memberApi = {
   list: (query: MemberQuery) => api.get<PageResult<Member>>('/users', { params: query }),
   get: (userId: string) => api.get<MemberDetail>(`/users/${userId}`),
@@ -221,17 +180,9 @@ export const invitationApi = {
     api.post<Me>('/invitations/accept', body),
 };
 
+/** Built-in roles (read-only in this release). */
 export const roleApi = {
-  permissions: () => api.get<Permission[]>('/permissions'),
   list: () => api.get<Role[]>('/roles'),
-  get: (id: string) => api.get<Role>(`/roles/${id}`),
-  create: (input: RoleInput) => api.post<Role>('/roles', input),
-  update: (id: string, body: { name: string; description?: string; permissions: string[]; version: number }) =>
-    api.put<Role>(`/roles/${id}`, body),
-  clone: (id: string, body: { name: string; code?: string }) => api.post<Role>(`/roles/${id}/clone`, body),
-  deactivate: (id: string) => api.post<Role>(`/roles/${id}/deactivate`),
-  activate: (id: string) => api.post<Role>(`/roles/${id}/activate`),
-  remove: (id: string) => api.delete<void>(`/roles/${id}`),
 };
 
 export const profileApi = {
@@ -242,19 +193,6 @@ export const profileApi = {
   revokeSession: (handle: string) => api.delete<void>(`/auth/sessions/${handle}`),
 };
 
-export const branchWarehouseApi = {
-  updateBranch: (storeId: string, branchId: string, body: { code: string; name: string; addressLine1?: string; city?: string; stateCode?: string; pincode?: string }) =>
-    api.put<Branch>(`/stores/${storeId}/branches/${branchId}`, body),
-  setBranchActive: (storeId: string, branchId: string, active: boolean) =>
-    api.post<Branch>(`/stores/${storeId}/branches/${branchId}/${active ? 'activate' : 'deactivate'}`),
-  updateWarehouse: (storeId: string, warehouseId: string, body: { code: string; name: string; addressLine1?: string; city?: string }) =>
-    api.put<Warehouse>(`/stores/${storeId}/warehouses/${warehouseId}`, body),
-  setWarehouseActive: (storeId: string, warehouseId: string, active: boolean) =>
-    api.post<Warehouse>(`/stores/${storeId}/warehouses/${warehouseId}/${active ? 'activate' : 'deactivate'}`),
-  makeDefaultWarehouse: (storeId: string, warehouseId: string) =>
-    api.post<Warehouse>(`/stores/${storeId}/warehouses/${warehouseId}/make-default`),
-};
-
 // ---------------------------------------------------------------- platform console (platform administrators)
 
 export interface CreateTenantInput {
@@ -262,8 +200,9 @@ export interface CreateTenantInput {
   ownerEmail: string;
   ownerFullName: string;
   ownerMobile?: string;
-  companyName?: string;
+  legalName?: string;
   gstin?: string;
+  drugLicenseNumber?: string;
   storeName?: string;
   storeCity?: string;
   storeStateCode?: string;
@@ -287,8 +226,6 @@ export interface PlanInput {
   code?: string;
   name: string;
   description?: string;
-  maxOrganizations: number | null;
-  maxCompanies: number | null;
   maxStores: number | null;
   maxUsers: number | null;
   storageLimitMb: number | null;

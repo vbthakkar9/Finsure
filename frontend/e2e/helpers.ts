@@ -47,7 +47,7 @@ export async function activePlanId(api: APIRequestContext): Promise<string> {
   const existing = plans.find((p) => p.active && p.code === 'E2E_STANDARD') ?? plans.find((p) => p.active);
   if (existing) return existing.id;
   const created = await api.post('/api/v1/platform/plans', {
-    data: { code: 'E2E_STANDARD', name: 'E2E Standard', maxOrganizations: 1, maxCompanies: 3, maxStores: 5, maxUsers: 15,
+    data: { code: 'E2E_STANDARD', name: 'E2E Standard', maxStores: 5, maxUsers: 15,
       storageLimitMb: 1024, price: 0, billingPeriod: 'YEARLY', modules: ['PHARMACY', 'ACCOUNTING'], active: true },
   });
   expect(created.ok()).toBeTruthy();
@@ -75,4 +75,19 @@ export async function createOwner(page: Page, opts: { email: string; business: s
   await page.getByRole('button', { name: 'Save password and sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   return tenantId;
+}
+
+/** A valid GSTIN (correct check digit) for the state with a random PAN, or with the given PAN. */
+export function randomGstin(stateCode: string, pan?: string): string {
+  const charset = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const pick = (s: string) => s[Math.floor(Math.random() * s.length)];
+  const p = pan ?? Array.from({ length: 5 }, () => pick(letters)).join('') + String(Math.floor(Math.random() * 10000)).padStart(4, '0') + pick(letters);
+  const first14 = `${stateCode}${p}1Z`;
+  let sum = 0;
+  for (let i = 0; i < 14; i++) {
+    const product = charset.indexOf(first14[i]) * (i % 2 === 0 ? 1 : 2);
+    sum += Math.floor(product / 36) + (product % 36);
+  }
+  return first14 + charset[(36 - (sum % 36)) % 36];
 }

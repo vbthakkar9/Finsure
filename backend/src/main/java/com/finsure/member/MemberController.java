@@ -58,7 +58,7 @@ public class MemberController {
         return ApiResponse.ok(memberService.get(userId).assignments());
     }
 
-    @Operation(summary = "Assign a role at organization, company or store scope (USER_MANAGE)")
+    @Operation(summary = "Assign a role at organization or store level (USER_MANAGE)")
     @PostMapping("/{userId}/roles")
     public ApiResponse<MemberDetailDto> assignRole(@PathVariable UUID userId, @Valid @RequestBody AssignRoleRequest request) {
         return ApiResponse.ok(memberService.assignRole(userId, request));

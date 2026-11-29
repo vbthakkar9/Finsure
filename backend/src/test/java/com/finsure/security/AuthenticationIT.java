@@ -170,10 +170,10 @@ class AuthenticationIT extends AbstractIntegrationTest {
 
         // The cashier cannot revoke the owner's sessions.
         mvc.perform(withContext(delete("/api/v1/admin/users/" + owner.userId() + "/sessions"), cashierCookie,
-                owner.orgId(), null, null)).andExpect(status().isForbidden());
+                owner.orgId(), null)).andExpect(status().isForbidden());
 
         mvc.perform(withContext(delete("/api/v1/admin/users/" + cashier + "/sessions"), owner.cookie(),
-                        owner.orgId(), null, null))
+                        owner.orgId(), null))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.revoked", is(1)));
         mvc.perform(get("/api/v1/auth/me").cookie(cashierCookie)).andExpect(status().isUnauthorized());

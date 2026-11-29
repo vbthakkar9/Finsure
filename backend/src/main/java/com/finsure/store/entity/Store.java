@@ -10,8 +10,8 @@ import lombok.Setter;
 import java.util.UUID;
 
 /**
- * Pharmacy store (point of sale). When warehouse support is disabled, the store itself is
- * the stock location. Enabling it adds warehouse stock locations under the store.
+ * Pharmacy store: point of sale and stock location. It belongs to the organization and uses
+ * the organization's GST registration of its state.
  */
 @Getter
 @Setter
@@ -24,9 +24,6 @@ public class Store extends AuditableEntity {
 
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
-
-    @Column(name = "company_id", nullable = false, updatable = false)
-    private UUID companyId;
 
     @Column(name = "gst_registration_id")
     private UUID gstRegistrationId;
@@ -69,9 +66,6 @@ public class Store extends AuditableEntity {
 
     @Column(name = "country_code", nullable = false, length = 2)
     private String countryCode = "IN";
-
-    @Column(name = "warehouse_enabled", nullable = false)
-    private boolean warehouseEnabled;
 
     @Column(name = "status", nullable = false, length = 20)
     private String status = "ACTIVE";

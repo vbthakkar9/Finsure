@@ -8,20 +8,19 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Turns the business context requested by the client (X-Organization-Id, X-Company-Id,
- * X-Store-Id headers) into an {@link AuthorizedContext}, validating every id against the
- * database. Header values are untrusted input. They only express what the client asks for.
+ * Turns the business context requested by the client (X-Organization-Id and X-Store-Id headers)
+ * into an {@link AuthorizedContext}, validating every id against the database. Header values are
+ * untrusted input. They only express what the client asks for.
  *
  * <ul>
  *   <li>The organization must be one where the user has an ACTIVE membership. If no header is
  *       sent and the user belongs to exactly one organization, that organization is used.</li>
- *   <li>A store's company and organization are always taken from the database.</li>
- *   <li>Company/store context additionally requires at least one effective role at that scope.</li>
+ *   <li>A store's organization is always taken from the database.</li>
+ *   <li>Store context additionally requires at least one effective role for that store.</li>
  * </ul>
  */
 @Component
@@ -29,7 +28,6 @@ import java.util.UUID;
 public class BusinessContextResolver {
 
     public static final String ORGANIZATION_HEADER = "X-Organization-Id";
-    public static final String COMPANY_HEADER = "X-Company-Id";
     public static final String STORE_HEADER = "X-Store-Id";
 
     private final AuthorizationRepository repository;
@@ -40,64 +38,43 @@ public class BusinessContextResolver {
                 .orElseThrow(() -> new IllegalStateException("No current HTTP request"));
         return resolve(userId,
                 parse(request.getHeader(ORGANIZATION_HEADER), ORGANIZATION_HEADER),
-                parse(request.getHeader(COMPANY_HEADER), COMPANY_HEADER),
                 parse(request.getHeader(STORE_HEADER), STORE_HEADER));
     }
 
-    /** Resolves the organization-level context only, ignoring any company/store selection. */
+    /** Resolves the organization-level context only, ignoring any store selection. */
     public AuthorizedContext resolveOrganization(UUID userId) {
-        AuthorizedContext ctx = resolve(userId);
-        return new AuthorizedContext(ctx.userId(), ctx.tenantId(), ctx.organizationId(), null, null);
+        return resolve(userId).organizationLevel();
     }
 
-    public AuthorizedContext resolve(UUID userId, UUID requestedOrgId, UUID requestedCompanyId, UUID requestedStoreId) {
+    public AuthorizedContext resolve(UUID userId, UUID requestedOrgId, UUID requestedStoreId) {
         UUID orgId = requestedOrgId != null ? requestedOrgId : defaultOrganization(userId);
         UUID tenantId = repository.findMembershipTenant(userId, orgId)
                 .orElseThrow(() -> new ContextAccessDeniedException(ScopeType.ORGANIZATION, orgId));
 
-        UUID companyId = null;
         UUID storeId = null;
         if (requestedStoreId != null) {
             AuthorizationRepository.StoreRef store = repository.findStore(requestedStoreId)
                     .filter(s -> s.organizationId().equals(orgId))
                     .orElseThrow(() -> new ContextAccessDeniedException(ScopeType.STORE, requestedStoreId));
-            if (requestedCompanyId != null && !requestedCompanyId.equals(store.companyId())) {
-                throw BusinessException.badRequest("CONTEXT_MISMATCH", "Store does not belong to the selected company");
+            if (!repository.hasAnyEffectiveRole(userId, orgId, store.id())) {
+                throw new ContextAccessDeniedException(ScopeType.STORE, store.id());
             }
-            companyId = store.companyId();
             storeId = store.id();
-        } else if (requestedCompanyId != null) {
-            AuthorizationRepository.CompanyRef company = repository.findCompany(requestedCompanyId)
-                    .filter(c -> c.organizationId().equals(orgId))
-                    .orElseThrow(() -> new ContextAccessDeniedException(ScopeType.COMPANY, requestedCompanyId));
-            companyId = company.id();
         }
-
-        if (companyId != null && !repository.hasAnyEffectiveRole(userId, orgId, companyId, storeId)) {
-            throw new ContextAccessDeniedException(storeId != null ? ScopeType.STORE : ScopeType.COMPANY,
-                    Objects.requireNonNullElse(storeId, companyId));
-        }
-        return new AuthorizedContext(userId, tenantId, orgId, companyId, storeId);
+        return new AuthorizedContext(userId, tenantId, orgId, storeId);
     }
 
     /** Context of a specific store, looked up from the database (e.g. a path variable). */
     public Optional<AuthorizedContext> forStore(UUID userId, UUID storeId) {
         return repository.findStore(storeId).flatMap(store ->
                 repository.findMembershipTenant(userId, store.organizationId())
-                        .map(tenant -> new AuthorizedContext(userId, tenant, store.organizationId(), store.companyId(), store.id())));
-    }
-
-    /** Context of a specific company, looked up from the database. */
-    public Optional<AuthorizedContext> forCompany(UUID userId, UUID companyId) {
-        return repository.findCompany(companyId).flatMap(company ->
-                repository.findMembershipTenant(userId, company.organizationId())
-                        .map(tenant -> new AuthorizedContext(userId, tenant, company.organizationId(), company.id(), null)));
+                        .map(tenant -> new AuthorizedContext(userId, tenant, store.organizationId(), store.id())));
     }
 
     /** Context of a specific organization, if the user is an active member. */
     public Optional<AuthorizedContext> forOrganization(UUID userId, UUID orgId) {
         return repository.findMembershipTenant(userId, orgId)
-                .map(tenant -> new AuthorizedContext(userId, tenant, orgId, null, null));
+                .map(tenant -> new AuthorizedContext(userId, tenant, orgId, null));
     }
 
     private UUID defaultOrganization(UUID userId) {

@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,7 +23,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 /**
- * Builds the business-context tree used by the organization/company/store selector, and the
+ * Builds the business-context tree used by the organization/store selector, and the
  * effective permissions of a selected context (for UI gating only; the API always re-checks).
  */
 @Service
@@ -46,48 +45,19 @@ public class MeService {
             if (ctx == null) {
                 continue;
             }
-            Set<UUID> stores = authorizationService.accessibleStoreIds(ctx);
-            Set<UUID> fullCompanies = authorizationService.fullyAccessibleCompanyIds(ctx);
-            boolean allStores = authorizationService.can(ctx, "DASHBOARD_VIEW");
-
+            Set<UUID> accessible = authorizationService.accessibleStoreIds(ctx);
+            boolean allStores = authorizationRepository.hasOrganizationRole(userId, orgId);
             Map<String, Object> org = jdbc.queryForMap("""
                     SELECT o.name, om.is_owner FROM organizations o
                     JOIN organization_members om ON om.organization_id = o.id AND om.user_id = ?
                     WHERE o.id = ?""", userId, orgId);
-
-            Map<UUID, CompanyNode> companies = new LinkedHashMap<>();
-            jdbc.query("""
-                            SELECT c.id AS company_id, c.name AS company_name, c.status AS company_status,
-                                   s.id AS store_id, s.code, s.name AS store_name, s.city, s.state_code,
-                                   s.warehouse_enabled, s.status AS store_status
-                            FROM companies c LEFT JOIN stores s ON s.company_id = c.id
-                            WHERE c.organization_id = ?
-                            ORDER BY c.name, s.name""",
-                    rs -> {
-                        UUID companyId = rs.getObject("company_id", UUID.class);
-                        UUID storeId = rs.getObject("store_id", UUID.class);
-                        boolean companyVisible = fullCompanies.contains(companyId);
-                        boolean storeVisible = storeId != null && stores.contains(storeId);
-                        if (!companyVisible && !storeVisible) {
-                            return;
-                        }
-                        CompanyNode node = companies.computeIfAbsent(companyId, id -> {
-                            try {
-                                return new CompanyNode(id, rs.getString("company_name"), rs.getString("company_status"),
-                                        fullCompanies.contains(id), new ArrayList<>());
-                            } catch (java.sql.SQLException e) {
-                                throw new IllegalStateException(e);
-                            }
-                        });
-                        if (storeVisible) {
-                            node.stores().add(new StoreNode(storeId, rs.getString("code"), rs.getString("store_name"),
-                                    rs.getString("city"), rs.getString("state_code"), rs.getBoolean("warehouse_enabled"),
-                                    rs.getString("store_status")));
-                        }
-                    }, orgId);
-
-            result.add(new OrgNode(orgId, (String) org.get("name"), Boolean.TRUE.equals(org.get("is_owner")),
-                    allStores, new ArrayList<>(companies.values())));
+            List<StoreNode> stores = jdbc.query("""
+                            SELECT s.id, s.code, s.name, s.city, s.state_code, s.status
+                            FROM stores s WHERE s.organization_id = ? ORDER BY s.name""",
+                    (rs, i) -> new StoreNode(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"),
+                            rs.getString("city"), rs.getString("state_code"), rs.getString("status")), orgId)
+                    .stream().filter(s -> accessible.contains(s.id())).toList();
+            result.add(new OrgNode(orgId, (String) org.get("name"), Boolean.TRUE.equals(org.get("is_owner")), allStores, stores));
         }
         return result;
     }
@@ -95,7 +65,7 @@ public class MeService {
     @Transactional(readOnly = true)
     public EffectivePermissions permissions(UUID userId) {
         AuthorizedContext ctx = contextResolver.resolve(userId);
-        return new EffectivePermissions(ctx.organizationId(), ctx.companyId(), ctx.storeId(), ctx.level().name(),
+        return new EffectivePermissions(ctx.organizationId(), ctx.storeId(), ctx.level().name(),
                 new TreeSet<>(authorizationService.effectivePermissions(ctx)));
     }
 
@@ -137,17 +107,14 @@ public class MeService {
                                      boolean readOnly, boolean endingSoon) {
     }
 
-    public record StoreNode(UUID id, String code, String name, String city, String stateCode, boolean warehouseEnabled,
-                            String status) {
+    public record StoreNode(UUID id, String code, String name, String city, String stateCode, String status) {
     }
 
-    public record CompanyNode(UUID id, String name, String status, boolean fullAccess, List<StoreNode> stores) {
+    /** canViewAllStores = the user has an organization-level role ("All stores" can be selected). */
+    public record OrgNode(UUID id, String name, boolean owner, boolean canViewAllStores, List<StoreNode> stores) {
     }
 
-    public record OrgNode(UUID id, String name, boolean owner, boolean canViewAllStores, List<CompanyNode> companies) {
-    }
-
-    public record EffectivePermissions(UUID organizationId, UUID companyId, UUID storeId, String level,
+    public record EffectivePermissions(UUID organizationId, UUID storeId, String level,
                                        Set<String> permissions) {
     }
 }

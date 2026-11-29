@@ -19,7 +19,7 @@ import type { MemberDetail, RoleAssignment, SessionInfo } from '@/types/api';
 
 type PendingAction = 'suspend' | 'reactivate' | 'remove' | null;
 
-const SCOPE_CHIP: Record<string, string> = { ORGANIZATION: 'Organization', COMPANY: 'Company', STORE: 'Store' };
+const SCOPE_CHIP: Record<string, string> = { ORGANIZATION: 'Organization', STORE: 'Store' };
 
 export function UserDetailPage() {
   const { userId = '' } = useParams();
@@ -102,7 +102,7 @@ export function UserDetailPage() {
         <Grid size={{ xs: 12, md: 8 }}>
           <Card>
             <CardHeader title="Roles and store access" titleTypographyProps={{ variant: 'h6' }}
-              subheader="Organization roles apply to every store; company roles to that company's stores."
+              subheader="Organization roles apply to every store; store roles to that store only."
               action={editable && <Button startIcon={<AddIcon />} onClick={() => setAssignOpen(true)}>Add role</Button>} />
             <CardContent>
               <DataTable<RoleAssignment>
@@ -115,7 +115,7 @@ export function UserDetailPage() {
                   { key: 'where', header: 'Where', value: (a) => a.scopeName, render: (a) => a.scopeName },
                   {
                     key: 'role', header: 'Role', value: (a) => a.roleName,
-                    render: (a) => <>{a.roleName}{!a.roleSystem && <Chip size="small" label="Custom" sx={{ ml: 1 }} />}{a.roleStatus !== 'ACTIVE' && <Chip size="small" color="warning" label="Role inactive" sx={{ ml: 1 }} />}</>,
+                    render: (a) => <>{a.roleName}{a.roleStatus !== 'ACTIVE' && <Chip size="small" color="warning" label="Role inactive" sx={{ ml: 1 }} />}</>,
                   },
                   {
                     key: 'actions', header: '', align: 'right',

@@ -3,7 +3,7 @@ import { humanize } from '@/utils/format';
 import type { ConfigScope, EffectiveConfig } from '@/types/api';
 
 export const SCOPE_LABEL: Record<ConfigScope, string> = {
-  PLATFORM: 'Platform', ORGANIZATION: 'Organization', COMPANY: 'Company', STORE: 'Store', USER: 'My preference',
+  PLATFORM: 'Platform', ORGANIZATION: 'Organization', STORE: 'Store', USER: 'My preference',
 };
 
 type Definition = Pick<EffectiveConfig, 'dataType' | 'allowedValues' | 'minValue' | 'maxValue'>;

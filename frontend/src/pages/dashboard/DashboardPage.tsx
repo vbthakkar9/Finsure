@@ -1,8 +1,7 @@
 import { Alert, Box, Button, Card, CardContent, CardHeader, Chip, LinearProgress, List, ListItem, ListItemText, Stack, Typography } from '@mui/material';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
-import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
-import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
+import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -35,7 +34,7 @@ export function DashboardPage() {
     enabled: ctx.ready && ctx.level === 'ORGANIZATION' && can('ORG_VIEW'),
   });
 
-  const scopeName = ctx.store?.name ?? ctx.company?.name ?? 'All stores';
+  const scopeName = ctx.store?.name ?? 'All stores';
   if (error) return <><PageHeader title="Dashboard" /><ErrorState error={error} onRetry={refetch} /></>;
 
   return (
@@ -52,12 +51,10 @@ export function DashboardPage() {
             </Alert>
           )}
 
-          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' } }}>
+          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
             <StatCard label="Stores" value={data.kpis.stores} hint={`${data.kpis.activeStores} active`} icon={<StorefrontOutlinedIcon />} />
-            <StatCard label="Companies" value={data.kpis.companies} icon={<ApartmentOutlinedIcon />} />
             <StatCard label="GST registrations" value={data.kpis.gstRegistrations} icon={<ReceiptLongOutlinedIcon />} />
-            <StatCard label="Stores with warehouses" value={data.kpis.warehouseEnabledStores}
-              hint={data.kpis.branches ? `${data.kpis.branches} branches` : 'Warehouses are optional'} icon={<WarehouseOutlinedIcon />} />
+            <StatCard label="Team members" value={data.kpis.members} icon={<PeopleAltOutlinedIcon />} />
           </Box>
 
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: '2fr 1fr' } }}>
@@ -92,7 +89,6 @@ export function DashboardPage() {
                 <CardContent>
                   <Stack spacing={2}>
                     <Usage label="Stores" used={data.subscription.storesUsed} limit={data.subscription.limits?.maxStores ?? null} />
-                    <Usage label="Companies" used={data.subscription.companiesUsed} limit={data.subscription.limits?.maxCompanies ?? null} />
                     <Usage label="Users" used={data.subscription.usersUsed} limit={data.subscription.limits?.maxUsers ?? null} />
                   </Stack>
                 </CardContent>
@@ -117,7 +113,6 @@ export function DashboardPage() {
                 columns={[
                   { key: 'name', header: 'Store', value: (s) => s.name,
                     render: (s) => <><Typography variant="body2" fontWeight={600}>{s.name}</Typography><Typography variant="caption" color="text.secondary">{s.code}</Typography></> },
-                  { key: 'company', header: 'Company', value: (s) => s.companyName, render: (s) => s.companyName },
                   { key: 'location', header: 'Location', value: (s) => `${s.city ?? ''} ${stateName(s.stateCode)}`,
                     render: (s) => [s.city, stateName(s.stateCode)].filter((v) => v && v !== '-').join(', ') || '-' },
                   { key: 'gstin', header: 'GSTIN', value: (s) => s.gstin ?? '', render: (s) => s.gstin ?? <Typography variant="caption" color="text.secondary">Not linked</Typography> },

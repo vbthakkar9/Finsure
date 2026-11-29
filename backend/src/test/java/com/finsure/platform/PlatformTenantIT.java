@@ -52,11 +52,11 @@ class PlatformTenantIT extends AbstractIntegrationTest {
                         .content(json.writeValueAsString(Map.of("token", token, "password", PASSWORD))))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code", is("INVALID_SETUP_LINK")));
 
-        // The owner has organization, company and first store.
+        // The owner has the organization and its first store.
         JsonNode tree = data(mvc.perform(get("/api/v1/me/context").cookie(owner)).andExpect(status().isOk()).andReturn());
         assertThat(tree.get(0).get("name").asText()).isEqualTo("Gupta Medicos");
         assertThat(tree.get(0).get("owner").asBoolean()).isTrue();
-        assertThat(tree.get(0).get("companies").get(0).get("stores").get(0).get("name").asText()).isEqualTo("Gupta Main");
+        assertThat(tree.get(0).get("stores").get(0).get("name").asText()).isEqualTo("Gupta Main");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE tenant_id = ? AND action = 'TENANT_CREATED'",
                 Integer.class, tenantId)).isEqualTo(1);
 

@@ -3,30 +3,27 @@ import { useQuery } from '@tanstack/react-query';
 import { setRequestedContext } from '@/api/client';
 import { meApi } from '@/api/endpoints';
 import { useAuth } from './AuthContext';
-import type { CompanyNode, OrgNode, StoreNode } from '@/types/api';
+import type { OrgNode, StoreNode } from '@/types/api';
 
 /** What the user has selected in the top-bar selector. */
 export interface Selection {
   organizationId: string;
-  companyId: string | null; // set => company scope
-  storeId: string | null; // set => store scope
+  storeId: string | null; // set => store level, null => "All stores"
 }
 
-export type ScopeLevel = 'ORGANIZATION' | 'COMPANY' | 'STORE';
+export type ScopeLevel = 'ORGANIZATION' | 'STORE';
 
 interface BusinessContextValue {
   ready: boolean;
   tree: OrgNode[];
   selection: Selection | null;
   organization: OrgNode | null;
-  company: CompanyNode | null;
   store: StoreNode | null;
   level: ScopeLevel;
   /** Stable key for react-query so data refetches when the context changes. */
   contextKey: string;
   selectOrganization: (orgId: string) => void;
   selectAllStores: () => void;
-  selectCompany: (companyId: string) => void;
   selectStore: (storeId: string) => void;
   refresh: () => Promise<unknown>;
 }
@@ -52,21 +49,10 @@ function storeSelection(selection: Selection | null) {
   }
 }
 
-function findStore(org: OrgNode, storeId: string): { company: CompanyNode; store: StoreNode } | null {
-  for (const company of org.companies) {
-    const store = company.stores.find((s) => s.id === storeId);
-    if (store) return { company, store };
-  }
-  return null;
-}
-
 /** Default selection for an organization: "All stores" if permitted, else the first accessible store. */
 export function defaultSelection(org: OrgNode): Selection {
-  if (org.canViewAllStores) return { organizationId: org.id, companyId: null, storeId: null };
-  const firstFullCompany = org.companies.find((c) => c.fullAccess);
-  if (firstFullCompany) return { organizationId: org.id, companyId: firstFullCompany.id, storeId: null };
-  const firstStore = org.companies.flatMap((c) => c.stores)[0];
-  return { organizationId: org.id, companyId: null, storeId: firstStore?.id ?? null };
+  if (org.canViewAllStores) return { organizationId: org.id, storeId: null };
+  return { organizationId: org.id, storeId: org.stores[0]?.id ?? null };
 }
 
 /** Keeps a remembered selection only if it is still valid for the current access tree. */
@@ -74,11 +60,12 @@ export function validateSelection(tree: OrgNode[], candidate: Selection | null):
   if (tree.length === 0) return null;
   const org = candidate ? tree.find((o) => o.id === candidate.organizationId) : undefined;
   if (!org || !candidate) return defaultSelection(tree[0]);
-  if (candidate.storeId) return findStore(org, candidate.storeId) ? { ...candidate, companyId: null } : defaultSelection(org);
-  if (candidate.companyId) {
-    return org.companies.some((c) => c.id === candidate.companyId && c.fullAccess) ? candidate : defaultSelection(org);
+  if (candidate.storeId) {
+    return org.stores.some((s) => s.id === candidate.storeId)
+      ? { organizationId: org.id, storeId: candidate.storeId }
+      : defaultSelection(org);
   }
-  return org.canViewAllStores ? candidate : defaultSelection(org);
+  return org.canViewAllStores ? { organizationId: org.id, storeId: null } : defaultSelection(org);
 }
 
 export function BusinessContextProvider({ children }: { children: ReactNode }) {
@@ -112,14 +99,10 @@ export function BusinessContextProvider({ children }: { children: ReactNode }) {
     [tree, selection],
   );
 
-  const { company, store } = useMemo(() => {
-    if (!organization || !selection) return { company: null, store: null };
-    if (selection.storeId) {
-      const found = findStore(organization, selection.storeId);
-      return { company: found?.company ?? null, store: found?.store ?? null };
-    }
-    return { company: organization.companies.find((c) => c.id === selection.companyId) ?? null, store: null };
-  }, [organization, selection]);
+  const store = useMemo(
+    () => (organization && selection?.storeId ? organization.stores.find((s) => s.id === selection.storeId) ?? null : null),
+    [organization, selection],
+  );
 
   const select = useCallback((next: Selection) => {
     setRequestedContext(next); // apply synchronously so the next request uses it
@@ -127,26 +110,24 @@ export function BusinessContextProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<BusinessContextValue>(() => {
-    const level: ScopeLevel = selection?.storeId ? 'STORE' : selection?.companyId ? 'COMPANY' : 'ORGANIZATION';
+    const level: ScopeLevel = selection?.storeId ? 'STORE' : 'ORGANIZATION';
     return {
       ready: status === 'authenticated' && !!treeQuery.data && (tree.length === 0 || !!selection),
       tree,
       selection,
       organization,
-      company,
       store,
       level,
-      contextKey: selection ? `${selection.organizationId}:${selection.companyId ?? ''}:${selection.storeId ?? ''}` : 'none',
+      contextKey: selection ? `${selection.organizationId}:${selection.storeId ?? ''}` : 'none',
       selectOrganization: (orgId) => {
         const org = tree.find((o) => o.id === orgId);
         if (org) select(defaultSelection(org));
       },
-      selectAllStores: () => organization && select({ organizationId: organization.id, companyId: null, storeId: null }),
-      selectCompany: (companyId) => organization && select({ organizationId: organization.id, companyId, storeId: null }),
-      selectStore: (storeId) => organization && select({ organizationId: organization.id, companyId: null, storeId }),
+      selectAllStores: () => organization && select({ organizationId: organization.id, storeId: null }),
+      selectStore: (storeId) => organization && select({ organizationId: organization.id, storeId }),
       refresh: treeQuery.refetch,
     };
-  }, [status, treeQuery.data, treeQuery.refetch, tree, selection, organization, company, store, select]);
+  }, [status, treeQuery.data, treeQuery.refetch, tree, selection, organization, store, select]);
 
   return <BusinessCtx.Provider value={value}>{children}</BusinessCtx.Provider>;
 }

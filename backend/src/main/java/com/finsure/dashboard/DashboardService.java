@@ -24,7 +24,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 
 /**
- * Owner dashboard for the selected scope: All stores (organization), one company, or one store.
+ * Owner dashboard for the selected scope: All stores (organization) or one store.
  * Only data that exists in this release is shown (structure, subscription, activity).
  * Sales/stock KPIs are added by those modules.
  */
@@ -46,38 +46,22 @@ public class DashboardService {
 
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("orgId", ctx.organizationId())
-                .addValue("companyId", ctx.companyId(), java.sql.Types.OTHER)
                 .addValue("storeId", ctx.storeId(), java.sql.Types.OTHER);
 
         List<StoreRow> stores = new ArrayList<>(jdbc.query("""
-                        SELECT s.id, s.code, s.name, c.id AS company_id, c.name AS company_name, s.city, s.state_code,
-                               g.gstin, s.warehouse_enabled, s.status,
-                               (SELECT count(*) FROM branches b WHERE b.store_id = s.id AND b.status = 'ACTIVE') AS branches
+                        SELECT s.id, s.code, s.name, s.city, s.state_code, g.gstin, s.status
                         FROM stores s
-                        JOIN companies c ON c.id = s.company_id
-                        LEFT JOIN company_gst_registrations g ON g.id = s.gst_registration_id
+                        LEFT JOIN organization_gst_registrations g ON g.id = s.gst_registration_id
                         WHERE s.organization_id = :orgId
-                          AND (CAST(:companyId AS uuid) IS NULL OR s.company_id = :companyId)
                           AND (CAST(:storeId AS uuid) IS NULL OR s.id = :storeId)
-                        ORDER BY c.name, s.name""", params,
+                        ORDER BY s.name""", params,
                 (rs, i) -> new StoreRow(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"),
-                        rs.getObject("company_id", UUID.class), rs.getString("company_name"), rs.getString("city"),
-                        rs.getString("state_code"), rs.getString("gstin"), rs.getBoolean("warehouse_enabled"),
-                        rs.getString("status"), rs.getLong("branches"))));
+                        rs.getString("city"), rs.getString("state_code"), rs.getString("gstin"), rs.getString("status"))));
         stores.removeIf(s -> !accessible.contains(s.id()));
 
-        // Visible companies: companies of visible stores plus companies with full access (even without stores).
-        Set<UUID> companyIds = new java.util.HashSet<>();
-        stores.forEach(s -> companyIds.add(s.companyId()));
-        if (ctx.storeId() == null) {
-            Set<UUID> full = authorizationService.fullyAccessibleCompanyIds(ctx);
-            full.stream().filter(id -> ctx.companyId() == null || ctx.companyId().equals(id)).forEach(companyIds::add);
-        }
-        long companies = companyIds.size();
         Long gstRegistrations = jdbc.queryForObject("""
-                SELECT count(*) FROM company_gst_registrations g JOIN companies c ON c.id = g.company_id
-                WHERE c.organization_id = :orgId AND g.status = 'ACTIVE'
-                  AND (CAST(:companyId AS uuid) IS NULL OR c.id = :companyId)""", params, Long.class);
+                SELECT count(*) FROM organization_gst_registrations WHERE organization_id = :orgId AND status = 'ACTIVE'""",
+                params, Long.class);
         Long members = jdbc.queryForObject("""
                 SELECT count(*) FROM organization_members WHERE organization_id = :orgId AND status = 'ACTIVE'""",
                 params, Long.class);
@@ -85,12 +69,10 @@ public class DashboardService {
         Map<String, Long> byState = new TreeMap<>();
         stores.forEach(s -> byState.merge(s.stateCode() == null ? "NA" : s.stateCode(), 1L, Long::sum));
 
-        Kpis kpis = new Kpis(companies, stores.size(), stores.stream().filter(s -> "ACTIVE".equals(s.status())).count(),
-                stores.stream().filter(StoreRow::warehouseEnabled).count(),
-                stores.stream().mapToLong(StoreRow::branches).sum(),
+        Kpis kpis = new Kpis(stores.size(), stores.stream().filter(s -> "ACTIVE".equals(s.status())).count(),
                 gstRegistrations == null ? 0 : gstRegistrations, members == null ? 0 : members);
 
-        boolean orgLevel = ctx.companyId() == null;
+        boolean orgLevel = ctx.storeId() == null;
         SubscriptionSummary subscription = orgLevel && perms.contains("SUBSCRIPTION_VIEW")
                 ? subscriptionService.summary(ctx.tenantId()) : null;
         List<Activity> activity = perms.contains("AUDIT_VIEW") ? recentActivity(params) : List.of();
@@ -99,7 +81,6 @@ public class DashboardService {
         Map<String, Object> scope = new LinkedHashMap<>();
         scope.put("level", ctx.level().name());
         scope.put("organizationId", ctx.organizationId());
-        scope.put("companyId", ctx.companyId());
         scope.put("storeId", ctx.storeId());
 
         return new OwnerDashboard(scope, kpis,
@@ -114,7 +95,6 @@ public class DashboardService {
                         LEFT JOIN user_profiles p ON p.user_id = a.actor_user_id
                         LEFT JOIN stores s ON s.id = a.store_id
                         WHERE a.organization_id = :orgId AND a.category IN ('DATA', 'CONFIGURATION', 'AUTH')
-                          AND (CAST(:companyId AS uuid) IS NULL OR a.company_id = :companyId)
                           AND (CAST(:storeId AS uuid) IS NULL OR a.store_id = :storeId)
                         ORDER BY a.created_at DESC LIMIT 10""", params,
                 (rs, i) -> new Activity(rs.getObject("id", UUID.class), rs.getString("action"),
@@ -122,12 +102,10 @@ public class DashboardService {
                         rs.getTimestamp("created_at").toInstant()));
     }
 
-    public record StoreRow(UUID id, String code, String name, UUID companyId, String companyName, String city,
-                           String stateCode, String gstin, boolean warehouseEnabled, String status, long branches) {
+    public record StoreRow(UUID id, String code, String name, String city, String stateCode, String gstin, String status) {
     }
 
-    public record Kpis(long companies, long stores, long activeStores, long warehouseEnabledStores, long branches,
-                       long gstRegistrations, long members) {
+    public record Kpis(long stores, long activeStores, long gstRegistrations, long members) {
     }
 
     public record StateCount(String stateCode, long stores) {

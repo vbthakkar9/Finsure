@@ -1,7 +1,6 @@
 import { Box, Button, Divider, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
-import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import CorporateFareOutlinedIcon from '@mui/icons-material/CorporateFareOutlined';
 import CheckIcon from '@mui/icons-material/Check';
@@ -9,8 +8,9 @@ import { useState, type ReactNode } from 'react';
 import { useBusinessContext } from '@/context/BusinessContext';
 
 /**
- * Organization / company / store selector. Owners can switch between All stores, one company
- * and one store. Only entries the user can access are listed. The backend re-validates the selection.
+ * Organization / store selector. Users with an organization-level role can switch between All stores
+ * and one store. Only stores the user can access are listed. The backend re-validates the selection.
+ * The organization list appears only for people who belong to several businesses.
  */
 export function ContextSelector() {
   const ctx = useBusinessContext();
@@ -19,7 +19,7 @@ export function ContextSelector() {
 
   if (!ctx.organization) return null;
   const org = ctx.organization;
-  const scopeLabel = ctx.store ? ctx.store.name : ctx.company ? ctx.company.name : 'All stores';
+  const scopeLabel = ctx.store ? ctx.store.name : 'All stores';
   const multipleOrgs = ctx.tree.length > 1;
 
   const item = (key: string, label: string, icon: ReactNode, selected: boolean, onClick: () => void, secondary?: string, indent = false) => (
@@ -37,7 +37,7 @@ export function ContextSelector() {
         onClick={(e) => setAnchor(e.currentTarget)}
         endIcon={<ExpandMoreIcon />}
         aria-haspopup="menu"
-        aria-label="Select organization, company or store"
+        aria-label="Select organization or store"
         sx={{ border: 1, borderColor: 'divider', bgcolor: 'background.paper', px: 1.5, maxWidth: 360, justifyContent: 'space-between' }}
       >
         <Box sx={{ textAlign: 'left', minWidth: 0 }}>
@@ -53,15 +53,9 @@ export function ContextSelector() {
         <ListSubheader>View</ListSubheader>
         {org.canViewAllStores &&
           item('all', 'All stores', <LayersOutlinedIcon fontSize="small" />, ctx.level === 'ORGANIZATION', ctx.selectAllStores, 'Consolidated view')}
-        {org.companies.flatMap((c) => [
-          c.fullAccess
-            ? item(`c-${c.id}`, c.name, <ApartmentOutlinedIcon fontSize="small" />, ctx.level === 'COMPANY' && ctx.company?.id === c.id,
-                () => ctx.selectCompany(c.id), `${c.stores.length} store${c.stores.length === 1 ? '' : 's'}`)
-            : <ListSubheader key={`ch-${c.id}`} sx={{ lineHeight: '32px' }}>{c.name}</ListSubheader>,
-          ...c.stores.map((s) =>
-            item(`s-${s.id}`, s.name, <StorefrontOutlinedIcon fontSize="small" />, ctx.store?.id === s.id, () => ctx.selectStore(s.id),
-              [s.code, s.city].filter(Boolean).join(' · '), true)),
-        ])}
+        {org.stores.map((s) =>
+          item(`s-${s.id}`, s.name, <StorefrontOutlinedIcon fontSize="small" />, ctx.store?.id === s.id, () => ctx.selectStore(s.id),
+            [s.code, s.city].filter(Boolean).join(' · '), org.canViewAllStores))}
       </Menu>
     </>
   );

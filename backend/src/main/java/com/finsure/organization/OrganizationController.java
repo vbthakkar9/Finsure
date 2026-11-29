@@ -1,11 +1,11 @@
 package com.finsure.organization;
 
 import com.finsure.common.api.ApiResponse;
-import com.finsure.organization.dto.OrganizationDtos.CreateOrganizationRequest;
-import com.finsure.organization.dto.OrganizationDtos.FeatureDto;
-import com.finsure.organization.dto.OrganizationDtos.ToggleRequest;
+import com.finsure.organization.dto.OrganizationDtos.GstRegistrationDto;
+import com.finsure.organization.dto.OrganizationDtos.GstRegistrationRequest;
 import com.finsure.organization.dto.OrganizationDtos.ModuleDto;
 import com.finsure.organization.dto.OrganizationDtos.OrganizationDto;
+import com.finsure.organization.dto.OrganizationDtos.ToggleRequest;
 import com.finsure.organization.dto.OrganizationDtos.UpdateOrganizationRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-@Tag(name = "Organizations")
+@Tag(name = "Organization")
 @RestController
 @RequestMapping("/api/v1/organizations")
 @RequiredArgsConstructor
@@ -34,23 +34,38 @@ public class OrganizationController {
     private final OrganizationService organizationService;
     private final ModuleService moduleService;
 
-    @Operation(summary = "Create another organization in the current tenant (ORG_MANAGE, plan limit)")
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<OrganizationDto> create(@Valid @RequestBody CreateOrganizationRequest request) {
-        return ApiResponse.ok(organizationService.create(request));
-    }
-
     @GetMapping("/{orgId}")
     @PreAuthorize("@commonAuthorizationService.hasOrganizationPermission(authentication, #orgId, 'ORG_VIEW')")
     public ApiResponse<OrganizationDto> get(@PathVariable UUID orgId) {
         return ApiResponse.ok(organizationService.get(orgId));
     }
 
+    @Operation(summary = "Update the profile and legal identity (name, legal name, PAN, business type, address, invoice terms)")
     @PutMapping("/{orgId}")
     @PreAuthorize("@commonAuthorizationService.hasOrganizationPermission(authentication, #orgId, 'ORG_MANAGE')")
     public ApiResponse<OrganizationDto> update(@PathVariable UUID orgId, @Valid @RequestBody UpdateOrganizationRequest request) {
         return ApiResponse.ok(organizationService.update(orgId, request));
+    }
+
+    @Operation(summary = "GST registrations of the organization (one per state)")
+    @GetMapping("/{orgId}/gst-registrations")
+    @PreAuthorize("@commonAuthorizationService.hasOrganizationAccess(authentication, #orgId)")
+    public ApiResponse<List<GstRegistrationDto>> gstRegistrations(@PathVariable UUID orgId) {
+        return ApiResponse.ok(organizationService.gstRegistrations(orgId));
+    }
+
+    @PostMapping("/{orgId}/gst-registrations")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@commonAuthorizationService.hasOrganizationPermission(authentication, #orgId, 'ORG_MANAGE')")
+    public ApiResponse<GstRegistrationDto> addGstRegistration(@PathVariable UUID orgId,
+                                                              @Valid @RequestBody GstRegistrationRequest request) {
+        return ApiResponse.ok(organizationService.addGstRegistration(orgId, request));
+    }
+
+    @PostMapping("/{orgId}/gst-registrations/{registrationId}/make-primary")
+    @PreAuthorize("@commonAuthorizationService.hasOrganizationPermission(authentication, #orgId, 'ORG_MANAGE')")
+    public ApiResponse<GstRegistrationDto> makePrimary(@PathVariable UUID orgId, @PathVariable UUID registrationId) {
+        return ApiResponse.ok(organizationService.makePrimary(orgId, registrationId));
     }
 
     @GetMapping("/{orgId}/modules")
@@ -64,19 +79,5 @@ public class OrganizationController {
     public ApiResponse<ModuleDto> setModule(@PathVariable UUID orgId, @PathVariable String code,
                                             @Valid @RequestBody ToggleRequest request) {
         return ApiResponse.ok(moduleService.setModule(orgId, code, request.enabled()));
-    }
-
-    @Operation(summary = "Optional features of the organization and whether they are on")
-    @GetMapping("/{orgId}/features")
-    @PreAuthorize("@commonAuthorizationService.hasOrganizationAccess(authentication, #orgId)")
-    public ApiResponse<List<FeatureDto>> features(@PathVariable UUID orgId) {
-        return ApiResponse.ok(moduleService.features(orgId));
-    }
-
-    @Operation(summary = "Turn an optional feature on or off (MODULE_MANAGE)")
-    @PutMapping("/{orgId}/features/{code}")
-    public ApiResponse<FeatureDto> setFeature(@PathVariable UUID orgId, @PathVariable String code,
-                                              @Valid @RequestBody ToggleRequest request) {
-        return ApiResponse.ok(moduleService.setFeature(orgId, code, request.enabled()));
     }
 }

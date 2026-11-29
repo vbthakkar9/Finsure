@@ -4,77 +4,53 @@ import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useFieldArray, useForm, type Control } from 'react-hook-form';
+import { useFieldArray, useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import { z } from 'zod';
-import { companyApi, onboardingApi, type OnboardingStoreItem } from '@/api/endpoints';
+import { onboardingApi, organizationApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useFeatures } from '@/hooks/useFeatures';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, TableSkeleton } from '@/components/common/States';
-import { FormSelect, FormTextField } from '@/components/forms/FormFields';
 import { StoreFormFields, EMPTY_STORE } from '@/features/stores/StoreFormFields';
-import { compact, gstinField, storeDetailsSchema } from '@/validations/schemas';
+import { compact, storeDetailsSchema } from '@/validations/schemas';
 
-const NEW_COMPANY = '__new__';
 const STEP_LINKS: Record<string, string> = {
   ORGANIZATION_PROFILE: '/organization',
-  GST_REGISTRATION: '/companies',
+  GST_REGISTRATION: '/organization',
   STORES: '/onboarding',
   INVOICE_PREFIX: '/settings',
 };
 
-const wizardSchema = z.object({
-  stores: z.array(z.object({
-    companyChoice: z.string().min(1, 'Choose a company'),
-    newCompanyName: z.string().trim().max(200).optional(),
-    newCompanyGstin: gstinField,
-    store: storeDetailsSchema,
-  }).refine((s) => s.companyChoice !== NEW_COMPANY || (s.newCompanyName?.length ?? 0) >= 2, {
-    path: ['newCompanyName'], message: 'Enter the new company name',
-  })).min(1),
-});
+const wizardSchema = z.object({ stores: z.array(z.object({ store: storeDetailsSchema })).min(1) });
 type WizardForm = z.infer<typeof wizardSchema>;
 
-/** Multi-store onboarding: add several stores (optionally under new companies) in one step. */
+/** Multi-store onboarding: add several stores in one step. Each store uses the GSTIN of its state. */
 export function OnboardingPage() {
   const ctx = useBusinessContext();
   const navigate = useNavigate();
   const { can } = usePermissions();
-  const { isOn } = useFeatures();
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const orgId = ctx.selection?.organizationId;
   const status = useQuery({ queryKey: ['onboarding-status', orgId], queryFn: onboardingApi.status, enabled: ctx.ready });
-  const companies = useQuery({ queryKey: ['companies', orgId], queryFn: companyApi.list, enabled: ctx.ready });
-  const firstCompany = companies.data?.[0]?.id ?? NEW_COMPANY;
+  const gst = useQuery({ queryKey: ['gst', orgId], queryFn: () => organizationApi.gstRegistrations(orgId!), enabled: ctx.ready && !!orgId });
 
-  const { control, handleSubmit, watch, reset } = useForm<WizardForm>({
+  const { control, handleSubmit, reset } = useForm<WizardForm>({
     resolver: zodResolver(wizardSchema),
-    values: { stores: [{ companyChoice: firstCompany, newCompanyName: '', newCompanyGstin: '', store: EMPTY_STORE }] },
-    resetOptions: { keepDirtyValues: true },
+    defaultValues: { stores: [{ store: EMPTY_STORE }] },
   });
   const { fields, append, remove } = useFieldArray({ control, name: 'stores' });
-  const rows = watch('stores');
 
   const mutation = useMutation({
-    mutationFn: (v: WizardForm) => {
-      const items: OnboardingStoreItem[] = v.stores.map((s) => ({
-        ...(s.companyChoice === NEW_COMPANY
-          ? { newCompany: compact({ name: s.newCompanyName!, gstin: s.newCompanyGstin, businessType: 'PROPRIETORSHIP' }) }
-          : { companyId: s.companyChoice }),
-        store: compact({ ...s.store, gstRegistrationId: undefined }),
-      }));
-      return onboardingApi.addStores(items);
-    },
+    mutationFn: (v: WizardForm) =>
+      onboardingApi.addStores(v.stores.map((s) => compact({ ...s.store, gstRegistrationId: s.store.gstRegistrationId || undefined }))),
     onSuccess: async (result) => {
-      enqueueSnackbar(`${result.stores.length} store(s) added${result.companiesCreated ? `, ${result.companiesCreated} company created` : ''}`, { variant: 'success' });
+      enqueueSnackbar(`${result.stores.length} store${result.stores.length === 1 ? '' : 's'} added`, { variant: 'success' });
       queryClient.invalidateQueries({ queryKey: ['onboarding-status'] });
-      queryClient.invalidateQueries({ queryKey: ['companies'] });
       queryClient.invalidateQueries({ queryKey: ['stores'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       await ctx.refresh();
@@ -83,7 +59,7 @@ export function OnboardingPage() {
   });
 
   if (status.error) return <ErrorState error={status.error} onRetry={status.refetch} />;
-  if (status.isPending || companies.isPending) return <TableSkeleton />;
+  if (status.isPending) return <TableSkeleton />;
 
   return (
     <>
@@ -91,7 +67,7 @@ export function OnboardingPage() {
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', lg: '320px 1fr' }, alignItems: 'start' }}>
         <Card>
           <CardHeader title="Setup checklist" titleTypographyProps={{ variant: 'h6' }}
-            subheader={`${status.data!.stores} stores · ${status.data!.companies} companies · ${status.data!.gstRegistrations} GSTINs`} />
+            subheader={`${status.data!.stores} stores · ${status.data!.gstRegistrations} GSTINs`} />
           <List dense>
             {status.data!.steps.map((step) => (
               <ListItem key={step.key} secondaryAction={!step.done && STEP_LINKS[step.key] !== '/onboarding' &&
@@ -134,25 +110,13 @@ export function OnboardingPage() {
                         </Tooltip>
                       )}
                     </Stack>
-                    <Stack spacing={2}>
-                      <CompanyChoice control={control} index={index} companies={companies.data ?? []} allowNew={isOn('MULTI_COMPANY') || (companies.data ?? []).length === 0} />
-                      {rows?.[index]?.companyChoice === NEW_COMPANY && (
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                          <FormTextField control={control} name={`stores.${index}.newCompanyName`} label="New company name" required
-                            helperText="Stores with the same new company name share one company" />
-                          <FormTextField control={control} name={`stores.${index}.newCompanyGstin`} label="Company GSTIN (optional)"
-                            inputProps={{ style: { textTransform: 'uppercase' } }} />
-                        </Stack>
-                      )}
-                      <StoreFormFields control={control} prefix={`stores.${index}.store`} showWarehouse={isOn('WAREHOUSES')} />
-                    </Stack>
+                    <StoreFormFields control={control} prefix={`stores.${index}.store`} gstRegistrations={gst.data} />
                     {index < fields.length - 1 && <Divider sx={{ mt: 3 }} />}
                   </Box>
                 ))}
                 <Stack direction="row" spacing={1}>
                   <Button startIcon={<AddIcon />} disabled={fields.length >= 25}
-                    onClick={() => append({ companyChoice: rows?.[fields.length - 1]?.companyChoice ?? firstCompany,
-                      newCompanyName: rows?.[fields.length - 1]?.newCompanyName ?? '', newCompanyGstin: '', store: EMPTY_STORE })}>
+                    onClick={() => append({ store: EMPTY_STORE })}>
                     Add another store
                   </Button>
                   <Box sx={{ flex: 1 }} />
@@ -169,11 +133,3 @@ export function OnboardingPage() {
   );
 }
 
-function CompanyChoice({ control, index, companies, allowNew }: {
-  control: Control<WizardForm>; index: number; companies: { id: string; name: string }[]; allowNew: boolean;
-}) {
-  return (
-    <FormSelect control={control} name={`stores.${index}.companyChoice`} label="Company"
-      options={[...companies.map((c) => ({ value: c.id, label: c.name })), ...(allowNew ? [{ value: NEW_COMPANY, label: '+ New company' }] : [])]} />
-  );
-}

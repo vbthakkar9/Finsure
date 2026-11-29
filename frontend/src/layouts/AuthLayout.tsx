@@ -18,7 +18,7 @@ export function AuthLayout() {
             Run every pharmacy you own from one place.
           </Typography>
           <Typography sx={{ mt: 2, opacity: 0.85 }}>
-            Multi-store, multi-company and multi-GSTIN pharmacy management with store-level access control,
+            Multi-store and multi-GSTIN pharmacy management with store-level access control,
             built for Indian healthcare businesses.
           </Typography>
         </Box>

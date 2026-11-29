@@ -28,7 +28,7 @@ class ConfigurationAdminIT extends AbstractIntegrationTest {
     @Test
     void explicitLevelViewChainAndHistory() throws Exception {
         Owner owner = registerOwner("Admin View Pharma");
-        UUID storeB = createStore(owner, owner.companyId(), "Admin View B", false);
+        UUID storeB = createStore(owner, "Admin View B");
 
         set(owner.cookie(), "ORGANIZATION", owner.orgId(), PREFIX, "ORG", -1L).andExpect(status().isOk());
         set(owner.cookie(), "STORE", storeB, PREFIX, "SB", -1L).andExpect(status().isOk());
@@ -47,19 +47,19 @@ class ConfigurationAdminIT extends AbstractIntegrationTest {
         assertThat(main.get("overriddenHere").asBoolean()).isFalse();
         assertThat(main.get("version").isNull()).isTrue();
 
-        // Inheritance chain at store B: platform → organization → company → store, store wins.
+        // Inheritance chain at store B: platform → organization → store, store wins.
         JsonNode chain = data(mvc.perform(get("/api/v1/configurations/keys/" + PREFIX + "/chain")
                         .param("scope", "STORE").param("scopeId", storeB.toString()).cookie(owner.cookie()))
                 .andExpect(status().isOk()).andReturn());
         assertThat(chain.get("winner").asText()).isEqualTo("STORE");
         assertThat(chain.get("effectiveValue").asText()).isEqualTo("SB");
-        assertThat(chain.get("levels")).hasSize(4);
+        assertThat(chain.get("levels")).hasSize(3);
         assertThat(chain.get("levels").get(0).get("scope").asText()).isEqualTo("PLATFORM");
         JsonNode orgLevel = chain.get("levels").get(1);
         assertThat(orgLevel.get("value").asText()).isEqualTo("ORG");
         assertThat(orgLevel.get("updatedBy").asText()).isEqualTo("Owner of Admin View Pharma");
         assertThat(orgLevel.get("winner").asBoolean()).isFalse();
-        assertThat(chain.get("levels").get(3).get("scopeName").asText()).isEqualTo("Admin View B");
+        assertThat(chain.get("levels").get(2).get("scopeName").asText()).isEqualTo("Admin View B");
 
         // History of the key across the chain, and of one level only.
         assertThat(history(owner.cookie(), "STORE", storeB, PREFIX)).hasSize(2);
@@ -101,10 +101,8 @@ class ConfigurationAdminIT extends AbstractIntegrationTest {
         Owner other = registerOwner("Level Auth Other");
         UUID tenant = tenantOf(owner.orgId());
 
-        // Another tenant cannot view this tenant's store, company or organization.
+        // Another tenant cannot view this tenant's store or organization.
         mvc.perform(get("/api/v1/configurations/view").param("scope", "STORE").param("scopeId", owner.storeId().toString())
-                .cookie(other.cookie())).andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/configurations/view").param("scope", "COMPANY").param("scopeId", owner.companyId().toString())
                 .cookie(other.cookie())).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/configurations/history").param("scope", "ORGANIZATION")
                 .param("scopeId", owner.orgId().toString()).cookie(other.cookie())).andExpect(status().isForbidden());

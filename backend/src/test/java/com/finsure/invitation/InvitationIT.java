@@ -28,7 +28,7 @@ class InvitationIT extends AbstractIntegrationTest {
     @Test
     void newUserAcceptsStoreInvitationAndSeesOnlyThatStore() throws Exception {
         Owner owner = registerOwner("Invite Pharma");
-        UUID storeB = createStore(owner, owner.companyId(), "Invite B", false);
+        UUID storeB = createStore(owner, "Invite B");
         String email = uniqueEmail("operator");
 
         String token = invite(owner, email, "BILLING_OPERATOR", "STORE", owner.storeId());
@@ -46,12 +46,12 @@ class InvitationIT extends AbstractIntegrationTest {
 
         Cookie cookie = acceptAsNewUser(token);
 
-        MvcResult stores = mvc.perform(withContext(get("/api/v1/stores"), cookie, owner.orgId(), null, null))
+        MvcResult stores = mvc.perform(withContext(get("/api/v1/stores"), cookie, owner.orgId(), null))
                 .andExpect(status().isOk()).andReturn();
         List<String> ids = new ArrayList<>();
         data(stores).forEach(n -> ids.add(n.get("id").asText()));
         assertThat(ids).containsExactly(owner.storeId().toString());
-        mvc.perform(withContext(get("/api/v1/stores/" + storeB), cookie, owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/stores/" + storeB), cookie, owner.orgId(), null))
                 .andExpect(status().isForbidden());
 
         // The token is single use.
@@ -60,7 +60,7 @@ class InvitationIT extends AbstractIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code", is("INVALID_INVITATION")));
 
-        mvc.perform(withContext(get("/api/v1/invitations"), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/invitations"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].status", is("ACCEPTED")));
         Integer audited = jdbc.queryForObject("""
@@ -90,7 +90,7 @@ class InvitationIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.organizations", hasSize(2)))
                 .andReturn();
         Cookie cookie = sessionCookie(accepted);
-        mvc.perform(withContext(get("/api/v1/users"), cookie, second.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/users"), cookie, second.orgId(), null))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalItems", is(2)));
     }
@@ -102,21 +102,21 @@ class InvitationIT extends AbstractIntegrationTest {
         invite(owner, email, "STORE_MANAGER", "STORE", owner.storeId());
 
         // Duplicate pending invitation.
-        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null, null)
+        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(inviteBody(email, "STORE_MANAGER", "STORE", owner.storeId()))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code", is("INVITATION_PENDING")));
 
         // Existing member.
-        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null, null)
+        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(inviteBody(owner.email(), "ORG_ADMIN", "ORGANIZATION", null))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code", is("ALREADY_MEMBER")));
 
         // Role level must match the scope.
-        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null, null)
+        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(inviteBody(uniqueEmail("x"), "STORE_MANAGER", "ORGANIZATION", null))))
                 .andExpect(status().isBadRequest())
@@ -131,7 +131,7 @@ class InvitationIT extends AbstractIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code", is("INVALID_INVITATION")));
         UUID id = jdbc.queryForObject("SELECT id FROM organization_invitations WHERE lower(email) = ?", UUID.class, expiring);
-        mvc.perform(withContext(post("/api/v1/invitations/" + id + "/resend"), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(post("/api/v1/invitations/" + id + "/resend"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status", is("PENDING")));
         String newToken = lastEmailToken(expiring);
@@ -142,7 +142,7 @@ class InvitationIT extends AbstractIntegrationTest {
         String cancelled = uniqueEmail("cancel");
         String cancelToken = invite(owner, cancelled, "BILLING_OPERATOR", "STORE", owner.storeId());
         UUID cancelId = jdbc.queryForObject("SELECT id FROM organization_invitations WHERE lower(email) = ?", UUID.class, cancelled);
-        mvc.perform(withContext(delete("/api/v1/invitations/" + cancelId), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(delete("/api/v1/invitations/" + cancelId), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/v1/invitations/preview").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("token", cancelToken))))
@@ -157,7 +157,7 @@ class InvitationIT extends AbstractIntegrationTest {
         jdbc.update("UPDATE tenant_subscriptions SET override_max_users = 3 WHERE tenant_id = ?", tenant);
         invite(owner, uniqueEmail("seat1"), "BILLING_OPERATOR", "STORE", owner.storeId());
         invite(owner, uniqueEmail("seat2"), "BILLING_OPERATOR", "STORE", owner.storeId());
-        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null, null)
+        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(inviteBody(uniqueEmail("seat3"), "BILLING_OPERATOR", "STORE", owner.storeId()))))
                 .andExpect(status().isUnprocessableEntity())
@@ -176,21 +176,21 @@ class InvitationIT extends AbstractIntegrationTest {
         addOrgMember(tenant, owner.orgId(), op);
         assignStoreRole(tenant, owner.storeId(), op, "BILLING_OPERATOR");
         Cookie opCookie = login(opEmail, PASSWORD);
-        mvc.perform(withContext(post("/api/v1/invitations"), opCookie, owner.orgId(), null, null)
+        mvc.perform(withContext(post("/api/v1/invitations"), opCookie, owner.orgId(), null)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(inviteBody(uniqueEmail("y"), "BILLING_OPERATOR", "STORE", owner.storeId()))))
                 .andExpect(status().isForbidden());
 
         // An org admin cannot invite an owner (OWNER role and SUBSCRIPTION_MANAGE they do not hold).
         Cookie admin = orgMemberWithRole(owner, "ORG_ADMIN", "admin");
-        mvc.perform(withContext(post("/api/v1/invitations"), admin, owner.orgId(), null, null)
+        mvc.perform(withContext(post("/api/v1/invitations"), admin, owner.orgId(), null)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(inviteBody(uniqueEmail("z"), "OWNER", "ORGANIZATION", null))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code", is("PRIVILEGE_ESCALATION")));
 
         // A store of another tenant cannot be the invitation scope.
-        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null, null)
+        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(inviteBody(uniqueEmail("w"), "BILLING_OPERATOR", "STORE", other.storeId()))))
                 .andExpect(status().isForbidden());
@@ -198,14 +198,14 @@ class InvitationIT extends AbstractIntegrationTest {
         // Invitations of another organization are invisible and cannot be cancelled.
         invite(other, uniqueEmail("theirs"), "BILLING_OPERATOR", "STORE", other.storeId());
         UUID theirs = jdbc.queryForObject("SELECT id FROM organization_invitations WHERE organization_id = ?", UUID.class, other.orgId());
-        mvc.perform(withContext(delete("/api/v1/invitations/" + theirs), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(delete("/api/v1/invitations/" + theirs), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isNotFound());
-        mvc.perform(withContext(post("/api/v1/invitations/" + theirs + "/resend"), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(post("/api/v1/invitations/" + theirs + "/resend"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isNotFound());
         // Forged organization header.
-        mvc.perform(withContext(get("/api/v1/invitations"), owner.cookie(), other.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/invitations"), owner.cookie(), other.orgId(), null))
                 .andExpect(status().isForbidden());
-        MvcResult list = mvc.perform(withContext(get("/api/v1/invitations"), owner.cookie(), owner.orgId(), null, null))
+        MvcResult list = mvc.perform(withContext(get("/api/v1/invitations"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isOk()).andReturn();
         for (JsonNode n : data(list)) {
             assertThat(n.get("id").asText()).isNotEqualTo(theirs.toString());

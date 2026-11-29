@@ -43,7 +43,7 @@ import java.util.UUID;
 
 /**
  * Members of the selected organization: listing, status changes (suspend, reactivate, remove)
- * and role assignments at organization, company and store scope.
+ * and role assignments at organization and store level.
  *
  * <p>Status changes take effect on the member's next request because every authorization
  * check requires an ACTIVE membership (no caching). When a member is left without any active
@@ -90,16 +90,11 @@ public class MemberService {
                   AND (CAST(:roleId AS uuid) IS NULL
                        OR EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = om.user_id AND ur.organization_id = om.organization_id
                                   AND ur.role_id = CAST(:roleId AS uuid))
-                       OR EXISTS (SELECT 1 FROM user_company_roles ucr JOIN companies c ON c.id = ucr.company_id
-                                  WHERE ucr.user_id = om.user_id AND c.organization_id = om.organization_id
-                                  AND ucr.role_id = CAST(:roleId AS uuid))
                        OR EXISTS (SELECT 1 FROM user_store_roles usr JOIN stores s ON s.id = usr.store_id
                                   WHERE usr.user_id = om.user_id AND s.organization_id = om.organization_id
                                   AND usr.role_id = CAST(:roleId AS uuid)))
                   AND (CAST(:storeId AS uuid) IS NULL
                        OR EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = om.user_id AND ur.organization_id = om.organization_id)
-                       OR EXISTS (SELECT 1 FROM user_company_roles ucr JOIN stores s ON s.company_id = ucr.company_id
-                                  WHERE ucr.user_id = om.user_id AND s.id = CAST(:storeId AS uuid) AND s.organization_id = om.organization_id)
                        OR EXISTS (SELECT 1 FROM user_store_roles usr JOIN stores s ON s.id = usr.store_id
                                   WHERE usr.user_id = om.user_id AND usr.store_id = CAST(:storeId AS uuid)
                                   AND s.organization_id = om.organization_id))
@@ -171,8 +166,8 @@ public class MemberService {
         }
         grantPolicy.assertCanManageMember(ctx, userId);
         ScopeTarget target = assignmentService.resolveScope(ctx.organizationId(), request.scopeType(), request.scopeId());
-        Role role = assignmentService.requireAssignableRole(ctx.organizationId(), request.roleId(), request.scopeType());
-        grantPolicy.assertCanGrantRole(target.contextFor(ctx), role.getId(), role.getCode(), role.isSystem());
+        Role role = assignmentService.requireAssignableRole(request.roleId(), request.scopeType());
+        grantPolicy.assertCanGrantRole(target.contextFor(ctx), role.getId(), role.getCode());
         if (!assignmentService.assign(ctx.tenantId(), ctx.organizationId(), target, userId, role, ctx.userId())) {
             throw BusinessException.conflict("ROLE_ALREADY_ASSIGNED", "The member already has this role here");
         }
@@ -192,8 +187,8 @@ public class MemberService {
         Assignment assignment = assignmentService.findAssignment(ctx.organizationId(), userId, scopeType, assignmentId)
                 .orElseThrow(() -> BusinessException.notFound("Role assignment"));
         AuthorizedContext actorAtScope = new AuthorizedContext(ctx.userId(), ctx.tenantId(), ctx.organizationId(),
-                assignment.companyId(), assignment.storeId());
-        grantPolicy.assertCanGrantRole(actorAtScope, assignment.roleId(), assignment.roleCode(), assignment.roleSystem());
+                assignment.storeId());
+        grantPolicy.assertCanGrantRole(actorAtScope, assignment.roleId(), assignment.roleCode());
         assignmentService.revoke(assignment, userId, ctx.userId());
         Map<String, Object> before = new LinkedHashMap<>();
         before.put("role", assignment.roleCode());
@@ -252,8 +247,8 @@ public class MemberService {
 
     private List<AssignmentDto> assignmentDtos(UUID orgId, UUID userId) {
         return assignmentService.assignments(orgId, userId).stream()
-                .map(a -> new AssignmentDto(a.id(), a.scopeType().name(), a.scopeId(), a.companyId(), a.storeId(),
-                        a.scopeName(), a.roleId(), a.roleCode(), a.roleName(), a.roleSystem(), a.roleStatus()))
+                .map(a -> new AssignmentDto(a.id(), a.scopeType().name(), a.scopeId(), a.storeId(),
+                        a.scopeName(), a.roleId(), a.roleCode(), a.roleName(), a.roleStatus()))
                 .toList();
     }
 

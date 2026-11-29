@@ -1,8 +1,8 @@
 # Finsure
 
 Finsure is a multi-tenant healthcare ERP for India. The first product is pharmacy store
-management: independent stores, chains, and several companies and GST registrations under one
-owner. The architecture is prepared for future hospital (HMS) modules.
+management: independent stores and chains, with one GST registration per state under the
+business's PAN. Further modules plug into the same platform.
 
 | Layer | Technology |
 |---|---|
@@ -16,7 +16,7 @@ owner. The architecture is prepared for future hospital (HMS) modules.
 ```
 backend/    Spring Boot application (com.finsure), Flyway migrations, tests
 frontend/   React SPA, Vitest unit tests, Playwright e2e
-docs/       architecture, database (ER), security, configuration, HMS integration, phase reports
+docs/       architecture, database (ER), security, configuration, phase reports
 deploy/     linux/ (systemd, backup), windows/ (WinSW, backup), nginx/, sql/ (database bootstrap)
 ```
 
@@ -62,9 +62,9 @@ Override the connection with `FINSURE_TEST_DB_URL`, `FINSURE_TEST_DB_USERNAME` a
 * [Database](docs/database.md): ER diagrams, constraints, migrations
 * [Security](docs/security.md): session filter flow, session lifecycle, RBAC, explicit exclusions
 * [Configuration engine](docs/configuration.md): inheritance and keys
-* [HMS integration](docs/hms-integration.md): extension points for the hospital modules
 * [Phase 1 report](docs/phase-1-report.md): what is implemented, test results, known issues
 * [Phase 2 plan](docs/phase-2-plan.md) and [Phase 2 report](docs/phase-2-report.md): users, invitations, roles, permissions, store assignments (super admin deferred)
-* [Phase 3 plan](docs/phase-3-plan.md) and [Phase 3 report](docs/phase-3-report.md): configuration administration, inheritance chain and history, module enablement and feature switches
+* [Phase 3 plan](docs/phase-3-plan.md) and [Phase 3 report](docs/phase-3-report.md): configuration administration, inheritance chain and history, module enablement
 * [Platform administration plan](docs/phase-saas-admin-plan.md) and [report](docs/phase-saas-admin-report.md): super admin console, tenants created by administrators, subscriptions, payments, read-only mode
+* [Simplification report](docs/simplification-report.md): companies, branches, warehouses, hospital, custom roles and feature switches removed; one organization per tenant (current state)
 * Deployment: [Linux](deploy/linux/INSTALL.md) · [Windows](deploy/windows/INSTALL.md)

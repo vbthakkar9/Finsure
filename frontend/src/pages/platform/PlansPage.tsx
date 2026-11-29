@@ -49,7 +49,7 @@ export function PlansPage() {
             { key: 'price', header: 'Price', align: 'right', value: (p) => p.price, render: (p) => `${formatMoney(p.price, p.currencyCode)} / ${p.billingPeriod.toLowerCase()}` },
             {
               key: 'limits', header: 'Limits', value: () => '',
-              render: (p) => <Typography variant="caption">{limitLabel(p.maxStores)} stores · {limitLabel(p.maxUsers)} users · {limitLabel(p.maxCompanies)} companies</Typography>,
+              render: (p) => <Typography variant="caption">{limitLabel(p.maxStores)} stores · {limitLabel(p.maxUsers)} users</Typography>,
             },
             { key: 'modules', header: 'Modules', value: (p) => p.modules.join(' '), render: (p) => p.modules.join(', ') },
             { key: 'tenants', header: 'Tenants', align: 'right', value: (p) => p.tenantsUsing, render: (p) => p.tenantsUsing },
@@ -74,7 +74,7 @@ const planSchema = z.object({
   code: z.string().trim().regex(/^$|^[A-Za-z][A-Za-z0-9_]{1,49}$/, 'Letters, digits and _ (starting with a letter)'),
   name: z.string().trim().min(2, 'Enter a name').max(100),
   description: z.string().max(500),
-  maxOrganizations: limit, maxCompanies: limit, maxStores: limit, maxUsers: limit, storageLimitMb: limit,
+  maxStores: limit, maxUsers: limit, storageLimitMb: limit,
   price: z.string().trim().regex(/^\d+(\.\d{1,2})?$/, 'Enter the price'),
   billingPeriod: z.enum(['MONTHLY', 'QUARTERLY', 'YEARLY']),
   modules: z.array(z.string()),
@@ -82,8 +82,7 @@ const planSchema = z.object({
 });
 type PlanForm = z.infer<typeof planSchema>;
 
-const LIMITS: { name: 'maxOrganizations' | 'maxCompanies' | 'maxStores' | 'maxUsers' | 'storageLimitMb'; label: string }[] = [
-  { name: 'maxOrganizations', label: 'Organizations' }, { name: 'maxCompanies', label: 'Companies' },
+const LIMITS: { name: 'maxStores' | 'maxUsers' | 'storageLimitMb'; label: string }[] = [
   { name: 'maxStores', label: 'Stores' }, { name: 'maxUsers', label: 'Users' }, { name: 'storageLimitMb', label: 'Storage (MB)' },
 ];
 
@@ -101,7 +100,7 @@ function PlanDialog({ plan, onClose }: { plan: Plan | null; onClose: () => void 
     resolver: zodResolver(planSchema),
     defaultValues: {
       code: plan?.code ?? '', name: plan?.name ?? '', description: plan?.description ?? '',
-      maxOrganizations: text(plan?.maxOrganizations), maxCompanies: text(plan?.maxCompanies), maxStores: text(plan?.maxStores),
+      maxStores: text(plan?.maxStores),
       maxUsers: text(plan?.maxUsers), storageLimitMb: text(plan?.storageLimitMb), price: plan ? String(plan.price) : '',
       billingPeriod: (plan && ['MONTHLY', 'QUARTERLY', 'YEARLY'].includes(plan.billingPeriod) ? plan.billingPeriod : 'YEARLY') as PlanForm['billingPeriod'],
       modules: plan?.modules ?? ['PHARMACY'], active: plan?.active ?? true,
@@ -112,7 +111,7 @@ function PlanDialog({ plan, onClose }: { plan: Plan | null; onClose: () => void 
       const n = (s: string) => (s.trim() ? Number(s) : null);
       const input: PlanInput = {
         code: v.code.trim() ? v.code.trim().toUpperCase() : undefined, name: v.name.trim(), description: v.description.trim() || undefined,
-        maxOrganizations: n(v.maxOrganizations), maxCompanies: n(v.maxCompanies), maxStores: n(v.maxStores),
+        maxStores: n(v.maxStores),
         maxUsers: n(v.maxUsers), storageLimitMb: n(v.storageLimitMb), price: Number(v.price), billingPeriod: v.billingPeriod,
         modules: v.modules, active: v.active, version: plan?.version,
       };

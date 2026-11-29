@@ -7,7 +7,7 @@ import org.springframework.http.HttpStatus;
 import java.util.UUID;
 
 /**
- * The requested organization/company/store is unknown or not accessible to the user.
+ * The requested organization or store is unknown or not accessible to the user.
  * Both cases produce the same response so the existence of other tenants' data is not revealed.
  */
 @Getter

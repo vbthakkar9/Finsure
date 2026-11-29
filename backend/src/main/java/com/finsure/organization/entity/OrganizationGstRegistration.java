@@ -1,4 +1,4 @@
-package com.finsure.company.entity;
+package com.finsure.organization.entity;
 
 import com.finsure.common.entity.AuditableEntity;
 import jakarta.persistence.Column;
@@ -10,18 +10,18 @@ import lombok.Setter;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** One GST registration (GSTIN) of a company. Registrations are kept independent of each other. */
+/** A GST registration (GSTIN) of the organization. Same PAN, at most one active registration per state. */
 @Getter
 @Setter
 @Entity
-@Table(name = "company_gst_registrations")
-public class CompanyGstRegistration extends AuditableEntity {
+@Table(name = "organization_gst_registrations")
+public class OrganizationGstRegistration extends AuditableEntity {
 
     @Column(name = "tenant_id", nullable = false, updatable = false)
     private UUID tenantId;
 
-    @Column(name = "company_id", nullable = false, updatable = false)
-    private UUID companyId;
+    @Column(name = "organization_id", nullable = false, updatable = false)
+    private UUID organizationId;
 
     @Column(name = "gstin", nullable = false, length = 15, updatable = false)
     private String gstin;

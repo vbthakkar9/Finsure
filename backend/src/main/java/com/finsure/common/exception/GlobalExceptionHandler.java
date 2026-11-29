@@ -36,7 +36,7 @@ public class GlobalExceptionHandler {
 
     private final AuditService auditService;
 
-    /** Access to an organization/company/store outside the user's memberships: audited as a security event. */
+    /** Access to an organization or store outside the user's memberships: audited as a security event. */
     @ExceptionHandler(ContextAccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleContextDenied(ContextAccessDeniedException ex) {
         try {

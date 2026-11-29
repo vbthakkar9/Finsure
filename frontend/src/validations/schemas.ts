@@ -59,6 +59,7 @@ export const createTenantSchema = z
     ownerFullName: z.string().trim().min(2, "Enter the owner's name").max(150),
     ownerEmail: z.string().trim().email('Enter a valid email').max(254),
     ownerMobile: z.string().trim().regex(/^$|^[+0-9 -]{7,20}$/, 'Enter a valid phone number').optional(),
+    legalName: optionalText(200),
     gstin: gstinField,
     storeName: optionalText(200),
     storeCity: optionalText(100),
@@ -90,7 +91,7 @@ export const resetSchema = z
 export const storeDetailsSchema = z.object({
   name: z.string().trim().min(2, 'Enter the store name').max(200),
   code: z.string().trim().regex(/^$|^[A-Za-z0-9_-]{1,30}$/, 'Letters, digits, - and _ only').optional(),
-  storeType: z.enum(['RETAIL', 'WHOLESALE', 'HOSPITAL_PHARMACY']),
+  storeType: z.enum(['RETAIL', 'WHOLESALE']),
   gstRegistrationId: z.string().optional(),
   drugLicenseNumber: optionalText(100),
   phone: z.string().trim().regex(/^$|^[+0-9 -]{7,20}$/, 'Enter a valid phone number').optional(),
@@ -101,18 +102,35 @@ export const storeDetailsSchema = z.object({
   district: optionalText(100),
   stateCode,
   pincode,
-  warehouseEnabled: z.boolean(),
 });
 export type StoreDetailsForm = z.infer<typeof storeDetailsSchema>;
 
-export const companySchema = z.object({
-  name: z.string().trim().min(2, 'Enter the company name').max(200),
+/** The organization: the business, its legal identity and invoice terms. */
+export const organizationSchema = z.object({
+  name: z.string().trim().min(2, 'Enter the business name').max(200),
   legalName: optionalText(200),
   pan: z.string().trim().toUpperCase().regex(/^$|^[A-Z]{5}[0-9]{4}[A-Z]$/, 'Enter a valid PAN').optional(),
   businessType: z.enum(['PROPRIETORSHIP', 'PARTNERSHIP', 'LLP', 'PRIVATE_LIMITED', 'PUBLIC_LIMITED', 'TRUST', 'OTHER']),
-  gstin: gstinField,
+  email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
+  phone: z.string().trim().regex(/^$|^[+0-9 -]{7,20}$/, 'Enter a valid phone number').optional(),
+  website: optionalText(200),
+  addressLine1: optionalText(200),
+  addressLine2: optionalText(200),
+  city: optionalText(100),
+  stateCode,
+  pincode,
+  invoiceTerms: optionalText(2000),
 });
-export type CompanyForm = z.infer<typeof companySchema>;
+export type OrganizationForm = z.infer<typeof organizationSchema>;
+
+/** A GST registration of the organization: one per state, all under the organization's PAN. */
+export const gstRegistrationSchema = z.object({
+  gstin: z.string().trim().toUpperCase().refine((v) => isValidGstin(v), 'Enter a valid 15-character GSTIN'),
+  tradeName: optionalText(200),
+  registrationType: z.enum(['REGULAR', 'COMPOSITION']),
+  primary: z.boolean(),
+});
+export type GstRegistrationForm = z.infer<typeof gstRegistrationSchema>;
 
 export const BUSINESS_TYPES = [
   { value: 'PROPRIETORSHIP', label: 'Proprietorship' },
@@ -127,7 +145,6 @@ export const BUSINESS_TYPES = [
 export const STORE_TYPES = [
   { value: 'RETAIL', label: 'Retail pharmacy' },
   { value: 'WHOLESALE', label: 'Wholesale' },
-  { value: 'HOSPITAL_PHARMACY', label: 'Hospital pharmacy' },
 ];
 
 /** Removes empty strings so optional fields are sent as absent. */

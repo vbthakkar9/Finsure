@@ -1,31 +1,25 @@
 package com.finsure.role;
 
-import com.finsure.common.entity.AuditableEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.util.UUID;
 
-/**
- * A role groups permissions. System roles (tenant/organization null) are shared templates.
- * Custom roles belong to one organization.
- */
+/** A built-in role (reference data, the same for every organization). */
 @Getter
 @Setter
 @Entity
 @Table(name = "roles")
-public class Role extends AuditableEntity {
+public class Role {
 
-    @Column(name = "tenant_id", updatable = false)
-    private UUID tenantId;
+    @Id
+    private UUID id;
 
-    @Column(name = "organization_id", updatable = false)
-    private UUID organizationId;
-
-    @Column(name = "code", nullable = false, length = 50)
+    @Column(name = "code", nullable = false, length = 50, updatable = false)
     private String code;
 
     @Column(name = "name", nullable = false, length = 100)
@@ -37,9 +31,9 @@ public class Role extends AuditableEntity {
     @Column(name = "scope_level", nullable = false, length = 20)
     private String scopeLevel;
 
-    @Column(name = "is_system", nullable = false, updatable = false)
-    private boolean system;
-
     @Column(name = "status", nullable = false, length = 20)
     private String status = "ACTIVE";
+
+    @Column(name = "sort_order", nullable = false)
+    private int sortOrder;
 }

@@ -50,7 +50,6 @@ public class ConfigurationRepository {
         clauses.add("v.scope_type = 'PLATFORM'");
         MapSqlParameterSource params = new MapSqlParameterSource();
         addClause(clauses, params, "ORGANIZATION", chain.organizationId());
-        addClause(clauses, params, "COMPANY", chain.companyId());
         addClause(clauses, params, "STORE", chain.storeId());
         addClause(clauses, params, "USER", chain.userId());
         String sql = """
@@ -124,11 +123,10 @@ public class ConfigurationRepository {
         return names;
     }
 
-    /** Name of an organization, company or store (null for platform). */
+    /** Name of an organization or store (null for platform). */
     public String scopeName(ConfigScope scope, UUID id) {
         String table = switch (scope) {
             case ORGANIZATION -> "organizations";
-            case COMPANY -> "companies";
             case STORE -> "stores";
             default -> null;
         };

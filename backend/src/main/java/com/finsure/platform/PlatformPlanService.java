@@ -64,11 +64,11 @@ public class PlatformPlanService {
             throw BusinessException.conflict("PLAN_CODE_EXISTS", "A plan with code " + code + " already exists");
         }
         UUID id = jdbc.queryForObject("""
-                        INSERT INTO subscription_plans (code, name, description, max_organizations, max_companies, max_stores,
+                        INSERT INTO subscription_plans (code, name, description, max_stores,
                                                         max_users, storage_limit_mb, price, billing_period, is_active,
                                                         created_by, updated_by)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", UUID.class,
-                code, r.name().trim(), trim(r.description()), r.maxOrganizations(), r.maxCompanies(), r.maxStores(),
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", UUID.class,
+                code, r.name().trim(), trim(r.description()), r.maxStores(),
                 r.maxUsers(), r.storageLimitMb(), r.price(), r.billingPeriod(), r.active(), actor, actor);
         replaceModules(id, r.modules());
         PlanDto after = load(id);
@@ -84,11 +84,11 @@ public class PlatformPlanService {
             throw BusinessException.conflict("CONCURRENT_MODIFICATION", "The plan was changed by someone else. Reload and try again.");
         }
         jdbc.update("""
-                        UPDATE subscription_plans SET name = ?, description = ?, max_organizations = ?, max_companies = ?,
+                        UPDATE subscription_plans SET name = ?, description = ?,
                                max_stores = ?, max_users = ?, storage_limit_mb = ?, price = ?, billing_period = ?,
                                is_active = ?, updated_at = now(), updated_by = ?, version = version + 1
                         WHERE id = ?""",
-                r.name().trim(), trim(r.description()), r.maxOrganizations(), r.maxCompanies(), r.maxStores(),
+                r.name().trim(), trim(r.description()), r.maxStores(),
                 r.maxUsers(), r.storageLimitMb(), r.price(), r.billingPeriod(), r.active(), actor, planId);
         replaceModules(planId, r.modules());
         PlanDto after = load(planId);
@@ -111,7 +111,7 @@ public class PlatformPlanService {
     // ------------------------------------------------------------------ helpers
 
     private static final String SELECT = """
-            SELECT p.id, p.code, p.name, p.description, p.max_organizations, p.max_companies, p.max_stores, p.max_users,
+            SELECT p.id, p.code, p.name, p.description, p.max_stores, p.max_users,
                    p.storage_limit_mb, p.price, p.currency_code, p.billing_period, p.is_active, p.version,
                    (SELECT count(DISTINCT ts.tenant_id) FROM tenant_subscriptions ts WHERE ts.plan_id = p.id) AS tenants_using,
                    ARRAY(SELECT spm.module_code FROM subscription_plan_modules spm WHERE spm.plan_id = p.id
@@ -149,8 +149,7 @@ public class PlatformPlanService {
             }
         }
         return new PlanDto(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"),
-                rs.getString("description"), (Integer) rs.getObject("max_organizations"),
-                (Integer) rs.getObject("max_companies"), (Integer) rs.getObject("max_stores"),
+                rs.getString("description"), (Integer) rs.getObject("max_stores"),
                 (Integer) rs.getObject("max_users"), (Integer) rs.getObject("storage_limit_mb"), rs.getBigDecimal("price"),
                 rs.getString("currency_code"), rs.getString("billing_period"), rs.getBoolean("is_active"), modules,
                 rs.getLong("tenants_using"), rs.getLong("version"));

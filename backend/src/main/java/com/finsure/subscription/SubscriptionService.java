@@ -35,10 +35,7 @@ public class SubscriptionService {
     private static final String PERIOD_SELECT = """
             SELECT ts.id, ts.tenant_id, ts.plan_id, p.code AS plan_code, p.name AS plan_name, ts.status, ts.starts_at,
                    ts.ends_at, ts.notes, ts.created_at,
-                   ts.override_max_organizations, ts.override_max_companies, ts.override_max_stores,
-                   ts.override_max_users, ts.override_storage_limit_mb,
-                   COALESCE(ts.override_max_organizations, p.max_organizations) AS max_orgs,
-                   COALESCE(ts.override_max_companies, p.max_companies)         AS max_companies,
+                   ts.override_max_stores, ts.override_max_users, ts.override_storage_limit_mb,
                    COALESCE(ts.override_max_stores, p.max_stores)               AS max_stores,
                    COALESCE(ts.override_max_users, p.max_users)                 AS max_users,
                    COALESCE(ts.override_storage_limit_mb, p.storage_limit_mb)   AS storage_mb
@@ -144,18 +141,6 @@ public class SubscriptionService {
      */
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void assertCanAddOrganization(UUID tenantId) {
-        lockTenant(tenantId);
-        check(limits(tenantId).maxOrganizations(), countOrganizations(tenantId), 1, "organizations");
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void assertCanAddCompanies(UUID tenantId, int additional) {
-        lockTenant(tenantId);
-        check(limits(tenantId).maxCompanies(), countCompanies(tenantId), additional, "companies");
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
     public void assertCanAddStores(UUID tenantId, int additional) {
         lockTenant(tenantId);
         check(limits(tenantId).maxStores(), countStores(tenantId), additional, "stores");
@@ -184,26 +169,18 @@ public class SubscriptionService {
         Optional<Period> shown = current.isPresent() ? current : latestStarted(tenantId);
         Usage usage = usage(tenantId);
         if (shown.isEmpty()) {
-            return new SubscriptionSummary(null, null, "NONE", null, null, null, usage.organizations(), usage.companies(),
+            return new SubscriptionSummary(null, null, "NONE", null, null, null,
                     usage.stores(), usage.users(), SubscriptionState.NONE, true);
         }
         Period p = shown.get();
         SubscriptionState state = current.isPresent() ? SubscriptionState.ACTIVE : SubscriptionState.ENDED;
         return new SubscriptionSummary(p.planCode(), p.planName(), current.isPresent() ? p.status() : "ENDED",
-                p.startsAt(), p.endsAt(), p.limits(), usage.organizations(), usage.companies(), usage.stores(),
+                p.startsAt(), p.endsAt(), p.limits(), usage.stores(),
                 usage.users(), state, state != SubscriptionState.ACTIVE);
     }
 
     public Usage usage(UUID tenantId) {
-        return new Usage(countOrganizations(tenantId), countCompanies(tenantId), countStores(tenantId), countUsers(tenantId));
-    }
-
-    private long countOrganizations(UUID tenantId) {
-        return count("SELECT count(*) FROM organizations WHERE tenant_id = ? AND status <> 'CLOSED'", tenantId);
-    }
-
-    private long countCompanies(UUID tenantId) {
-        return count("SELECT count(*) FROM companies WHERE tenant_id = ? AND status = 'ACTIVE'", tenantId);
+        return new Usage(countStores(tenantId), countUsers(tenantId));
     }
 
     private long countStores(UUID tenantId) {
@@ -240,12 +217,10 @@ public class SubscriptionService {
             rs.getTimestamp("starts_at").toInstant(),
             rs.getTimestamp("ends_at") == null ? null : rs.getTimestamp("ends_at").toInstant(),
             rs.getString("notes"), rs.getTimestamp("created_at").toInstant(),
-            new SubscriptionLimits((Integer) rs.getObject("max_orgs"), (Integer) rs.getObject("max_companies"),
-                    (Integer) rs.getObject("max_stores"), (Integer) rs.getObject("max_users"),
+            new SubscriptionLimits((Integer) rs.getObject("max_stores"), (Integer) rs.getObject("max_users"),
                     (Integer) rs.getObject("storage_mb")),
-            new SubscriptionLimits((Integer) rs.getObject("override_max_organizations"),
-                    (Integer) rs.getObject("override_max_companies"), (Integer) rs.getObject("override_max_stores"),
-                    (Integer) rs.getObject("override_max_users"), (Integer) rs.getObject("override_storage_limit_mb")));
+            new SubscriptionLimits((Integer) rs.getObject("override_max_stores"), (Integer) rs.getObject("override_max_users"),
+                    (Integer) rs.getObject("override_storage_limit_mb")));
 
     /**
      * One subscription period.
@@ -258,6 +233,6 @@ public class SubscriptionService {
                          SubscriptionLimits limits, SubscriptionLimits overrides) {
     }
 
-    public record Usage(long organizations, long companies, long stores, long users) {
+    public record Usage(long stores, long users) {
     }
 }

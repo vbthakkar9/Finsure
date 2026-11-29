@@ -7,14 +7,14 @@ import java.util.Map;
 
 /**
  * Pure configuration inheritance logic:
- * USER (only if user-overridable) → STORE → COMPANY → ORGANIZATION → PLATFORM → definition default.
+ * USER (only if user-overridable) → STORE → ORGANIZATION → PLATFORM → definition default.
  * Values stored at a scope that the definition does not allow are ignored.
  */
 public final class ConfigurationResolver {
 
     /** Most specific first. */
     static final List<ConfigScope> PRECEDENCE = List.of(
-            ConfigScope.USER, ConfigScope.STORE, ConfigScope.COMPANY, ConfigScope.ORGANIZATION, ConfigScope.PLATFORM);
+            ConfigScope.USER, ConfigScope.STORE, ConfigScope.ORGANIZATION, ConfigScope.PLATFORM);
 
     private ConfigurationResolver() {
     }

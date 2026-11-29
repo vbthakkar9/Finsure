@@ -2,7 +2,8 @@
 
 Finsure is a multi-tenant healthcare ERP delivered as a **feature-based modular monolith**:
 one Spring Boot application, one PostgreSQL database and one React SPA. Pharmacy is the first
-product module. Hospital (HMS) modules plug into the same platform later.
+product module. Further modules plug into the same platform as new packages that depend only on the
+common platform packages.
 
 ## 1. System architecture
 
@@ -54,9 +55,8 @@ flowchart TB
         audit[audit]
         configuration[configuration<br/>engine + number sequences]
         tenant[tenant] --- subscription[subscription]
-        organization[organization] --- company[company] --- store[store]
-        store --- branch[branch] & warehouse[warehouse]
-        user[user / me] --- role[role]
+        organization[organization<br/>legal identity, GSTINs, modules] --- store[store]
+        user[user / me] --- role[role<br/>built-in, read-only]
         notification[notification]
         onboarding[onboarding]
         dashboard[dashboard]
@@ -64,16 +64,9 @@ flowchart TB
     subgraph Pharmacy["pharmacy (Phase 4+)"]
         product & sales & purchase & inventory & gst & accounting
     end
-    subgraph Hospital["hospital (future, empty)"]
-        hms[patients, OPD, IPD, ...]
-    end
-    integration[[integration ports<br/>future]]
 
-    Pharmacy --> authorization & configuration & audit & store & company
-    Hospital --> authorization & configuration & audit & organization
-    Pharmacy -. only via .-> integration
-    Hospital -. only via .-> integration
-    onboarding --> organization & company & store & subscription & security
+    Pharmacy --> authorization & configuration & audit & store & organization
+    onboarding --> organization & store & subscription & security
     dashboard --> authorization & subscription & organization
     authorization --> audit
     security --> configuration
@@ -81,9 +74,9 @@ flowchart TB
 
 Rules:
 
-1. `common`, `security`, `authorization`, `configuration` and `audit` know nothing about pharmacy or hospital.
-2. `pharmacy` and `hospital` never import each other. Integration goes through interfaces in a
-   future `com.finsure.integration` package (see `hms-integration.md`).
+1. `common`, `security`, `authorization`, `configuration` and `audit` know nothing about product modules.
+2. Product modules (pharmacy now) never import each other. A module that needs another goes through an
+   interface owned by the platform. Modules are enabled per organization (`organization_modules`).
 3. Each feature package owns its controller / service / repository / entity / dto / mapper.
    Entities are never returned from the API. MapStruct maps them to DTOs.
 4. Cross-feature writes use the owning feature's service (e.g. onboarding calls
@@ -99,42 +92,41 @@ Rules:
 | `security.session` | session creation, concurrent-session limits, listing and revocation |
 | `security.principal` | `FinsurePrincipal`, `FinsureAuthentication`, `SecurityUtils` |
 | `security.authentication` | login/logout/me/session, forgot/reset password, password policy, login audit |
-| `authorization` | `CommonAuthorizationService`, `BusinessContextResolver`, `AuthorizationRepository` (SQL), `RoleGrantPolicy` (scope rule, escalation and member-protection guards) |
+| `authorization` | `CommonAuthorizationService`, `BusinessContextResolver`, `AuthorizationRepository` (SQL), `RoleGrantPolicy` (level rule, owner and member-protection guards) |
 | `member` | organization members: list, detail, suspend/reactivate/remove, role assignments (Phase 2) |
 | `invitation` | invitations by email with an initial role; public preview/accept (Phase 2) |
 | `tenant`, `subscription` | SaaS tenants, subscription periods (current period, read-only state), plan limits, module entitlements, renewal reminders (scheduled daily) |
-| `organization`, `company`, `store`, `branch`, `warehouse` | business hierarchy; `ModuleService` (module enablement within the plan, feature switches) and `ModuleAccess` (enablement checks used by authorization-adjacent services); store receipt profile and company profile settings |
-| `role`, `user` | custom roles and permission catalogue, role assignments, current-user context tree/permissions, profile self-service, platform admin bootstrap |
+| `organization`, `store` | business hierarchy: the organization (profile, legal name, PAN, GST registrations, invoice terms) and its stores; `ModuleService` (module enablement within the plan) and `ModuleAccess`; store receipt profile |
+| `role`, `user` | built-in roles (read-only `GET /roles`), role assignments, current-user context tree/permissions, profile self-service, platform admin bootstrap |
 | `configuration` | definitions, scoped values, inheritance resolver, validation, number sequences; administration views per level, inheritance chain, change history, optimistic conflict check (Phase 3) |
 | `onboarding` | multi-store onboarding of an existing organization |
 | `platform` | platform console (super admin): tenants, subscription periods and payments, plans, users and platform administrators, audit, dashboard (`/api/v1/platform/**`) |
 | `dashboard` | owner dashboard |
 | `notification` | in-app notifications, templates, outbound sender abstraction |
 | `audit` | append-only audit trail |
-| `pharmacy`, `hospital` | reserved module roots |
+| `pharmacy` | reserved module root |
 
 ## 3. Tenant and organization isolation
 
 ```
 SaaS platform
 └── Tenant (customer account, subscription)
-    └── Organization (owner's business group)          ← organization_members, user_roles
-        ├── Company (legal entity / PAN)                ← company_members, user_company_roles
-        │   ├── GST registrations (GSTIN per state)
-        │   └── Store (point of sale)                   ← store_members, user_store_roles
-        │       ├── Branches (optional)
-        │       └── Warehouses (optional)
+    └── Organization (the business: legal name, PAN)   ← exactly one per tenant; organization_members, user_roles
+        ├── GST registrations (one GSTIN per state, same PAN)
+        ├── Store (point of sale, uses the GSTIN of its state) ← store_members, user_store_roles
         └── Settings, modules, subscription usage
 ```
 
 * Every tenant-owned row carries `tenant_id`, and rows below an organization carry their parent ids.
-  **Composite foreign keys** such as `(company_id, organization_id) → companies(id, organization_id)`
+  **Composite foreign keys** such as `(gst_registration_id, organization_id) → organization_gst_registrations(id, organization_id)`
   make cross-tenant or cross-organization links impossible at the database level.
-* Users are global identities. A user can be a member of several organizations, even in different
-  tenants, with different roles per organization, company and store.
-* Clients *request* a context with `X-Organization-Id`, `X-Company-Id` and `X-Store-Id`.
+* `organizations.tenant_id` is unique: one tenant is one business. The tenant is the subscription and
+  billing account, the organization is the business.
+* Users are global identities. A user can belong to several businesses (each a different tenant),
+  with different roles per organization and store.
+* Clients *request* a context with `X-Organization-Id` and `X-Store-Id`.
   `BusinessContextResolver` validates every id against memberships in the database and produces an
-  `AuthorizedContext`. Services take tenant/org/company/store ids only from that object.
+  `AuthorizedContext`. Services take tenant/org/store ids only from that object.
 * If the user belongs to exactly one organization, the header may be omitted.
 * Unknown ids and inaccessible ids get the same `403 CONTEXT_ACCESS_DENIED`, so other tenants'
   data cannot be probed. Denials are written to `audit_logs` (category `SECURITY`).
@@ -153,8 +145,9 @@ context afterwards. There is no JWT and there are no refresh tokens.
 that evaluates, at that moment:
 
 * active user → active membership → active organization → active tenant
-* organization roles ∪ roles on the store's company ∪ roles on the store (each with active membership)
-* active roles (system roles or roles of that organization) → `role_permissions` → `permissions`
+* organization roles ∪ roles on the store (each with active membership)
+* active built-in roles → `role_permissions` → `permissions`
+* while the subscription has ended, only permissions marked read-only
 * the permission's module is core or enabled for the organization (`organization_modules`)
 
 There is no permission cache (no session copy, no request memoization). Revoking a role or
@@ -165,17 +158,17 @@ Usage:
 ```java
 @PreAuthorize("@commonAuthorizationService.hasPermission(authentication, 'DASHBOARD_VIEW')")         // header context
 @PreAuthorize("@commonAuthorizationService.hasStorePermission(authentication, #storeId, 'STORE_MANAGE')") // path id
-authorizationService.require(ctx, "COMPANY_MANAGE");                                                 // in services
+authorizationService.require(ctx, "ORG_MANAGE");                                                     // in services
 ```
 
 Also available: `hasAnyPermission`, `hasAllPermissions`, `hasOrganizationAccess`,
-`hasCompanyAccess`, `hasStoreAccess`, `hasOrganizationPermission`, `hasCompanyPermission`,
-`isPlatformAdmin`, `effectivePermissions`, `accessibleStoreIds`.
+`hasStoreAccess`, `hasOrganizationPermission`, `isPlatformAdmin`, `effectivePermissions`,
+`accessibleStoreIds`.
 
 ## 6. Configuration inheritance
 
 See [configuration.md](configuration.md). Resolution order:
-`USER (if user-overridable) → STORE → COMPANY → ORGANIZATION → PLATFORM → definition default`,
+`USER (if user-overridable) → STORE → ORGANIZATION → PLATFORM → definition default`,
 limited to the scopes each definition allows. Business behaviour (invoice prefix, negative stock,
 FEFO, rounding, password policy ...) is read from the engine, not hard-coded.
 
@@ -188,18 +181,18 @@ Axios, Recharts, Day.js.
 src/
   app/            providers, theme, query client
   api/            axios client (cookie auth, context headers, error mapping), endpoint modules
-  context/        AuthContext (session via /auth/me), BusinessContext (org/company/store selection)
+  context/        AuthContext (session via /auth/me), BusinessContext (organization / store selection)
   routes/         route table, guards
   layouts/        AppLayout (sidebar, top bar, breadcrumbs), AuthLayout
   components/     common, forms, tables, dialogs, layout
   features/       shared feature widgets (store form)
-  pages/          auth, dashboard, onboarding, stores, companies, organizations, settings
+  pages/          auth, dashboard, onboarding, stores, organizations, users, settings, platform
   hooks/          usePermissions (UI hints only)
   utils/ types/ validations/ test/
 ```
 
 * No authentication data is stored in browser storage. Only the last selected
-  org/company/store and the sidebar collapse state are remembered (`localStorage`, non-sensitive).
+  organization and store and the sidebar collapse state are remembered (`localStorage`, non-sensitive).
 * All requests send the selected context headers. React Query keys include the context, so data
   refreshes when the selector changes.
 * Navigation shows only modules that exist and that the user may use. Every action is

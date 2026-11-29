@@ -48,7 +48,6 @@ public class PlatformInsightService {
                 SELECT
                   (SELECT count(*) FROM tenants WHERE status = 'ACTIVE') AS tenants_active,
                   (SELECT count(*) FROM tenants WHERE status = 'SUSPENDED') AS tenants_suspended,
-                  (SELECT count(*) FROM organizations WHERE status <> 'CLOSED') AS orgs,
                   (SELECT count(*) FROM stores WHERE status = 'ACTIVE') AS stores,
                   (SELECT count(*) FROM users WHERE status IN ('ACTIVE', 'PENDING') AND NOT is_platform_admin) AS users""", none);
         Map<String, Object> states = jdbc.queryForMap("""
@@ -104,7 +103,7 @@ public class PlatformInsightService {
 
         return new PlatformDashboard(num(counts.get("tenants_active")), num(counts.get("tenants_suspended")),
                 num(states.get("active")), num(states.get("ended")), num(states.get("none_state")), num(states.get("in7")),
-                num(states.get("in30")), num(counts.get("orgs")), num(counts.get("stores")), num(counts.get("users")),
+                num(states.get("in30")), num(counts.get("stores")), num(counts.get("users")),
                 newTenants == null ? 0 : newTenants, byMonth.getOrDefault(thisMonth.toString(), BigDecimal.ZERO), months,
                 expiring);
     }

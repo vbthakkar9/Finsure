@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner } from './helpers';
+import { createOwner, randomGstin } from './helpers';
 
 /**
  * Phase 3 journey: the owner sets the invoice prefix for the organization, overrides it for one
  * store while "All stores" is selected, sees the inheritance chain and history, removes the
- * override again, and turns warehouses off for the organization.
+ * override again, then adds a GSTIN to the organization that a new store in that state picks up.
  */
 async function setPrefix(page: Page, value: string) {
   const row = page.getByRole('row').filter({ hasText: 'Invoice prefix' });
@@ -14,18 +14,18 @@ async function setPrefix(page: Page, value: string) {
   const editor = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Save' }) });
   await editor.getByLabel('Value').fill(value);
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Invoice prefix updated')).toBeVisible();
+  await expect(page.getByText('Invoice prefix updated').last()).toBeVisible();
   return drawer;
 }
 
-test('owner configures organization and store levels and switches a feature off', async ({ page }) => {
+test('owner configures organization and store levels and adds a GST registration', async ({ page }) => {
   const suffix = Date.now().toString(36);
   await createOwner(page, { email: `e2e-config-${suffix}@test.finsure.local`, business: `E2E Config Pharma ${suffix}`, ownerName: 'E2E Config Owner', storeName: 'Config Main Store', city: 'Pune' });
 
   await page.getByRole('link', { name: 'Onboarding' }).click();
   await page.locator('input[name="stores.0.store.name"]').fill('Config Second Store');
   await page.getByRole('button', { name: 'Create 1 store' }).click();
-  await expect(page.getByText('1 store(s) added')).toBeVisible();
+  await expect(page.getByText('1 store added')).toBeVisible();
 
   // Organization level (the default while "All stores" is selected).
   await page.getByRole('link', { name: 'Settings' }).click();
@@ -60,16 +60,23 @@ test('owner configures organization and store levels and switches a feature off'
   await expect(row).toContainText('ORGP');
   await expect(row).toContainText('From organization');
 
-  // Turn warehouses off for the organization: warehouse actions disappear from stores.
+  // GST registration on the organization (Maharashtra); a new store in Maharashtra uses it.
+  const gstin = randomGstin('27');
   await page.getByRole('link', { name: 'Organization' }).click();
-  await page.getByRole('switch', { name: 'Warehouses feature' }).click();
-  await page.getByRole('button', { name: 'Turn off' }).click();
-  await expect(page.getByText('Warehouses turned off')).toBeVisible();
-  await expect(page.getByRole('switch', { name: 'Warehouses feature' })).not.toBeChecked();
+  await page.getByRole('button', { name: 'Add GSTIN' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add GST registration' });
+  await dialog.getByLabel(/GSTIN/).fill(gstin);
+  await dialog.getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByText('GST registration added')).toBeVisible();
+  await expect(page.getByRole('cell', { name: new RegExp(gstin) })).toBeVisible();
 
   await page.getByRole('link', { name: 'Stores' }).click();
-  await page.getByRole('cell', { name: 'Config Main Store' }).click();
-  await page.getByRole('tab', { name: 'Warehouses' }).click();
-  await expect(page.getByText('Warehouses are turned off for this organization.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add warehouse' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add store' }).click();
+  const storeDialog = page.getByRole('dialog', { name: 'Add store' });
+  await storeDialog.getByLabel('Store name').fill('Config Pune Store');
+  await storeDialog.getByRole('combobox', { name: 'State' }).click();
+  await page.getByRole('option', { name: /Maharashtra/ }).click();
+  await storeDialog.getByRole('button', { name: 'Create store' }).click();
+  await expect(page.getByText(/Store Config Pune Store \(ST\d+\) created/)).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'Config Pune Store' })).toContainText(gstin);
 });

@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Phase 2: member administration and store/company role assignments. */
+/** Phase 2: member administration and store role assignments. */
 class MemberAdminIT extends AbstractIntegrationTest {
 
     @Test
@@ -36,24 +36,24 @@ class MemberAdminIT extends AbstractIntegrationTest {
         addOrgMember(otherTenant, other.orgId(), staffId);
         assignStoreRole(otherTenant, other.storeId(), staffId, "BILLING_OPERATOR");
 
-        mvc.perform(withContext(get("/api/v1/stores/" + owner.storeId()), staff, owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/stores/" + owner.storeId()), staff, owner.orgId(), null))
                 .andExpect(status().isOk());
 
-        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/suspend"), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/suspend"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.member.status", is("SUSPENDED")));
 
         // Same session, next request: no access to the organization any more.
-        mvc.perform(withContext(get("/api/v1/stores/" + owner.storeId()), staff, owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/stores/" + owner.storeId()), staff, owner.orgId(), null))
                 .andExpect(status().isForbidden());
         // Still works in the other organization (session kept).
-        mvc.perform(withContext(get("/api/v1/stores/" + other.storeId()), staff, other.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/stores/" + other.storeId()), staff, other.orgId(), null))
                 .andExpect(status().isOk());
 
-        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/reactivate"), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/reactivate"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.member.status", is("ACTIVE")));
-        mvc.perform(withContext(get("/api/v1/stores/" + owner.storeId()), staff, owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/stores/" + owner.storeId()), staff, owner.orgId(), null))
                 .andExpect(status().isOk());
 
         Integer audited = jdbc.queryForObject("""
@@ -69,7 +69,7 @@ class MemberAdminIT extends AbstractIntegrationTest {
         Cookie staff = acceptAsNewUser(invite(owner, email, "BILLING_OPERATOR", "STORE", owner.storeId()));
         UUID staffId = userIdOf(email);
 
-        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/suspend"), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/suspend"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/v1/auth/me").cookie(staff)).andExpect(status().isUnauthorized());
     }
@@ -81,7 +81,7 @@ class MemberAdminIT extends AbstractIntegrationTest {
         Cookie staff = acceptAsNewUser(invite(owner, email, "STORE_MANAGER", "STORE", owner.storeId()));
         UUID staffId = userIdOf(email);
 
-        mvc.perform(withContext(delete("/api/v1/users/" + staffId), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(delete("/api/v1/users/" + staffId), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isOk());
         Integer roles = jdbc.queryForObject("SELECT count(*) FROM user_store_roles WHERE user_id = ?", Integer.class, staffId);
         assertThat(roles).isZero();
@@ -90,17 +90,17 @@ class MemberAdminIT extends AbstractIntegrationTest {
         mvc.perform(get("/api/v1/auth/me").cookie(staff)).andExpect(status().isUnauthorized());
 
         // Removed members are hidden by default and can only come back by invitation.
-        mvc.perform(withContext(get("/api/v1/users"), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/users"), owner.cookie(), owner.orgId(), null))
                 .andExpect(jsonPath("$.data.totalItems", is(1)));
-        mvc.perform(withContext(get("/api/v1/users?status=REMOVED"), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/users?status=REMOVED"), owner.cookie(), owner.orgId(), null))
                 .andExpect(jsonPath("$.data.items", hasSize(1)));
-        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/reactivate"), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/reactivate"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isBadRequest());
         String token = invite(owner, email, "BILLING_OPERATOR", "STORE", owner.storeId());
         mvc.perform(post("/api/v1/invitations/accept").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("token", token, "password", PASSWORD))))
                 .andExpect(status().isOk());
-        mvc.perform(withContext(get("/api/v1/users/" + staffId), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/users/" + staffId), owner.cookie(), owner.orgId(), null))
                 .andExpect(jsonPath("$.data.member.status", is("ACTIVE")))
                 .andExpect(jsonPath("$.data.assignments", hasSize(1)))
                 .andExpect(jsonPath("$.data.assignments[0].roleCode", is("BILLING_OPERATOR")));
@@ -117,26 +117,26 @@ class MemberAdminIT extends AbstractIntegrationTest {
         Cookie admin = login(adminEmail, PASSWORD);
 
         // Nobody can suspend or remove the organization owner.
-        mvc.perform(withContext(post("/api/v1/users/" + owner.userId() + "/suspend"), admin, owner.orgId(), null, null))
+        mvc.perform(withContext(post("/api/v1/users/" + owner.userId() + "/suspend"), admin, owner.orgId(), null))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code", is("OWNER_PROTECTED")));
-        mvc.perform(withContext(delete("/api/v1/users/" + owner.userId()), admin, owner.orgId(), null, null))
+        mvc.perform(withContext(delete("/api/v1/users/" + owner.userId()), admin, owner.orgId(), null))
                 .andExpect(status().isForbidden());
         // Nobody manages themselves.
-        mvc.perform(withContext(post("/api/v1/users/" + owner.userId() + "/suspend"), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(post("/api/v1/users/" + owner.userId() + "/suspend"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code", is("SELF_MANAGEMENT")));
 
-        // An org admin cannot suspend a second owner (OWNER holds SUBSCRIPTION_MANAGE, which the admin lacks).
+        // An org admin cannot suspend a second owner (only an owner manages an owner).
         String coOwnerEmail = uniqueEmail("coowner");
         UUID coOwner = createUser(coOwnerEmail);
         addOrgMember(tenant, owner.orgId(), coOwner);
         assignOrgRole(tenant, owner.orgId(), coOwner, "OWNER");
-        mvc.perform(withContext(post("/api/v1/users/" + coOwner + "/suspend"), admin, owner.orgId(), null, null))
+        mvc.perform(withContext(post("/api/v1/users/" + coOwner + "/suspend"), admin, owner.orgId(), null))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code", is("PRIVILEGE_ESCALATION")));
         // The owner can.
-        mvc.perform(withContext(post("/api/v1/users/" + coOwner + "/suspend"), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(post("/api/v1/users/" + coOwner + "/suspend"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isOk());
 
         // Members without USER_MANAGE cannot administer; members without USER_VIEW cannot list.
@@ -145,36 +145,36 @@ class MemberAdminIT extends AbstractIntegrationTest {
         addOrgMember(tenant, owner.orgId(), op);
         assignStoreRole(tenant, owner.storeId(), op, "STORE_MANAGER");
         Cookie opCookie = login(opEmail, PASSWORD);
-        mvc.perform(withContext(get("/api/v1/users"), opCookie, owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/users"), opCookie, owner.orgId(), null))
                 .andExpect(status().isForbidden());
-        mvc.perform(withContext(post("/api/v1/users/" + adminId + "/suspend"), opCookie, owner.orgId(), null, null))
+        mvc.perform(withContext(post("/api/v1/users/" + adminId + "/suspend"), opCookie, owner.orgId(), null))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void storeAssignmentChangesContextAndAccess() throws Exception {
         Owner owner = registerOwner("Assign Pharma");
-        UUID storeB = createStore(owner, owner.companyId(), "Assign B", false);
+        UUID storeB = createStore(owner, "Assign B");
         String email = uniqueEmail("rotating");
         Cookie staff = acceptAsNewUser(invite(owner, email, "BILLING_OPERATOR", "STORE", owner.storeId()));
         UUID staffId = userIdOf(email);
 
-        mvc.perform(withContext(get("/api/v1/stores/" + storeB), staff, owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/stores/" + storeB), staff, owner.orgId(), null))
                 .andExpect(status().isForbidden());
 
-        MvcResult assigned = mvc.perform(withContext(post("/api/v1/users/" + staffId + "/roles"), owner.cookie(), owner.orgId(), null, null)
+        MvcResult assigned = mvc.perform(withContext(post("/api/v1/users/" + staffId + "/roles"), owner.cookie(), owner.orgId(), null)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(assignBody("BILLING_OPERATOR", "STORE", storeB))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.assignments", hasSize(2)))
                 .andReturn();
-        mvc.perform(withContext(get("/api/v1/stores/" + storeB), staff, owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/stores/" + storeB), staff, owner.orgId(), null))
                 .andExpect(status().isOk());
-        mvc.perform(withContext(get("/api/v1/me/context"), staff, null, null, null))
-                .andExpect(jsonPath("$.data[0].companies[0].stores", hasSize(2)));
+        mvc.perform(withContext(get("/api/v1/me/context"), staff, null, null))
+                .andExpect(jsonPath("$.data[0].stores", hasSize(2)));
 
         // Duplicate assignment.
-        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/roles"), owner.cookie(), owner.orgId(), null, null)
+        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/roles"), owner.cookie(), owner.orgId(), null)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(assignBody("BILLING_OPERATOR", "STORE", storeB))))
                 .andExpect(status().isConflict());
@@ -186,28 +186,42 @@ class MemberAdminIT extends AbstractIntegrationTest {
                 assignmentId = a.get("id").asText();
             }
         }
-        mvc.perform(withContext(delete("/api/v1/users/" + staffId + "/roles/STORE/" + assignmentId), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(delete("/api/v1/users/" + staffId + "/roles/STORE/" + assignmentId), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.assignments", hasSize(1)));
-        mvc.perform(withContext(get("/api/v1/stores/" + owner.storeId()), staff, owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/stores/" + owner.storeId()), staff, owner.orgId(), null))
                 .andExpect(status().isForbidden());
-        mvc.perform(withContext(get("/api/v1/me/context"), staff, null, null, null))
-                .andExpect(jsonPath("$.data[0].companies[0].stores", hasSize(1)));
+        mvc.perform(withContext(get("/api/v1/me/context"), staff, null, null))
+                .andExpect(jsonPath("$.data[0].stores", hasSize(1)));
     }
 
     @Test
-    void companyAssignmentCoversOnlyThatCompanysStores() throws Exception {
-        Owner owner = registerOwner("Company Assign Pharma");
-        UUID otherCompany = createCompany(owner, "Second Legal Entity");
-        UUID otherStore = createStore(owner, otherCompany, "Second Entity Store", false);
-        UUID sameCompanyStore = createStore(owner, owner.companyId(), "Same Entity Store", false);
-        String email = uniqueEmail("cm");
-        Cookie manager = acceptAsNewUser(invite(owner, email, "COMPANY_MANAGER", "COMPANY", owner.companyId()));
+    void builtInRolesAreListedAndAssignableOnlyAtTheirLevel() throws Exception {
+        Owner owner = registerOwner("Role List Pharma");
+        mvc.perform(withContext(get("/api/v1/roles"), owner.cookie(), owner.orgId(), null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(5)))
+                .andExpect(jsonPath("$.data[0].code", is("OWNER")))
+                .andExpect(jsonPath("$.data[0].scopeLevel", is("ORGANIZATION")));
 
-        mvc.perform(withContext(get("/api/v1/stores/" + sameCompanyStore), manager, owner.orgId(), null, null))
-                .andExpect(status().isOk());
-        mvc.perform(withContext(get("/api/v1/stores/" + otherStore), manager, owner.orgId(), null, null))
-                .andExpect(status().isForbidden());
+        String email = uniqueEmail("level");
+        acceptAsNewUser(invite(owner, email, "BILLING_OPERATOR", "STORE", owner.storeId()));
+        UUID staffId = userIdOf(email);
+        // A store role at organization level, and an organization role at a store, are refused.
+        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/roles"), owner.cookie(), owner.orgId(), null)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(assignBody("STORE_MANAGER", "ORGANIZATION", owner.orgId()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code", is("ROLE_SCOPE_MISMATCH")));
+        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/roles"), owner.cookie(), owner.orgId(), null)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(assignBody("ACCOUNTANT", "STORE", owner.storeId()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code", is("ROLE_SCOPE_MISMATCH")));
+        // Roles cannot be edited: there is no create endpoint.
+        mvc.perform(withContext(post("/api/v1/roles"), owner.cookie(), owner.orgId(), null)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().is4xxClientError());
     }
 
     @Test
@@ -215,17 +229,17 @@ class MemberAdminIT extends AbstractIntegrationTest {
         Owner owner = registerOwner("Iso Member Pharma");
         Owner other = registerOwner("Iso Other Pharma");
 
-        mvc.perform(withContext(get("/api/v1/users/" + other.userId()), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/users/" + other.userId()), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isNotFound());
-        mvc.perform(withContext(post("/api/v1/users/" + other.userId() + "/suspend"), owner.cookie(), owner.orgId(), null, null))
+        mvc.perform(withContext(post("/api/v1/users/" + other.userId() + "/suspend"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isNotFound());
-        mvc.perform(withContext(get("/api/v1/users"), owner.cookie(), other.orgId(), null, null))
+        mvc.perform(withContext(get("/api/v1/users"), owner.cookie(), other.orgId(), null))
                 .andExpect(status().isForbidden());
 
         String email = uniqueEmail("iso");
         acceptAsNewUser(invite(owner, email, "BILLING_OPERATOR", "STORE", owner.storeId()));
         UUID staffId = userIdOf(email);
-        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/roles"), owner.cookie(), owner.orgId(), null, null)
+        mvc.perform(withContext(post("/api/v1/users/" + staffId + "/roles"), owner.cookie(), owner.orgId(), null)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(assignBody("BILLING_OPERATOR", "STORE", other.storeId()))))
                 .andExpect(status().isForbidden());
@@ -240,14 +254,5 @@ class MemberAdminIT extends AbstractIntegrationTest {
         body.put("scopeType", scopeType);
         body.put("scopeId", scopeId);
         return body;
-    }
-
-    private UUID createCompany(Owner owner, String name) throws Exception {
-        MvcResult result = mvc.perform(withContext(post("/api/v1/companies"), owner.cookie(), owner.orgId(), null, null)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("name", name, "legalName", name))))
-                .andExpect(status().isCreated())
-                .andReturn();
-        return UUID.fromString(data(result).get("id").asText());
     }
 }

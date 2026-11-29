@@ -10,7 +10,7 @@ export function PlatformSettingsPage() {
   return (
     <>
       <PageHeader title="Platform settings"
-        subtitle="Defaults for every tenant. Organizations, companies and stores can override settings where allowed." />
+        subtitle="Defaults for every tenant. Organizations and stores can override settings where allowed." />
       <ConfigAdmin scope="PLATFORM" scopeId={null} />
     </>
   );

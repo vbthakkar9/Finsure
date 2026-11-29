@@ -5,7 +5,6 @@ import CorporateFareOutlinedIcon from '@mui/icons-material/CorporateFareOutlined
 import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import RocketLaunchOutlinedIcon from '@mui/icons-material/RocketLaunchOutlined';
 import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
-import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
 import InsightsOutlinedIcon from '@mui/icons-material/InsightsOutlined';
 import WorkspacePremiumOutlinedIcon from '@mui/icons-material/WorkspacePremiumOutlined';
@@ -31,10 +30,8 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/', label: 'Dashboard', icon: <DashboardOutlinedIcon />, anyOf: ['DASHBOARD_VIEW'] },
   { path: '/onboarding', label: 'Onboarding', icon: <RocketLaunchOutlinedIcon />, anyOf: ['STORE_MANAGE'], orgLevelOnly: true },
   { path: '/stores', label: 'Stores', icon: <StorefrontOutlinedIcon /> },
-  { path: '/companies', label: 'Companies', icon: <ApartmentOutlinedIcon />, anyOf: ['COMPANY_VIEW'] },
   { path: '/organization', label: 'Organization', icon: <CorporateFareOutlinedIcon />, anyOf: ['ORG_VIEW'], orgLevelOnly: true },
   { path: '/users', label: 'Users', icon: <PeopleAltOutlinedIcon />, anyOf: ['USER_VIEW'] },
-  { path: '/roles', label: 'Roles', icon: <AdminPanelSettingsOutlinedIcon />, anyOf: ['ROLE_VIEW'] },
   { path: '/settings', label: 'Settings', icon: <TuneOutlinedIcon />, anyOf: ['CONFIG_VIEW'] },
   { path: '/platform', label: 'Platform console', icon: <PublicOutlinedIcon />, platformAdminOnly: true },
 ];
@@ -53,11 +50,9 @@ export const ROUTE_LABELS: Record<string, string> = {
   '': 'Dashboard',
   onboarding: 'Onboarding',
   stores: 'Stores',
-  companies: 'Companies',
   organization: 'Organization',
   settings: 'Settings',
   users: 'Users',
-  roles: 'Roles',
   profile: 'My profile',
   platform: 'Platform console',
   tenants: 'Tenants',

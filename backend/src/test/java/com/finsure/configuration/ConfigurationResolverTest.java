@@ -17,9 +17,8 @@ class ConfigurationResolverTest {
     private static final JsonNodeFactory F = JsonNodeFactory.instance;
     private final UUID user = UUID.randomUUID();
     private final UUID store = UUID.randomUUID();
-    private final UUID company = UUID.randomUUID();
     private final UUID org = UUID.randomUUID();
-    private final ConfigChain fullChain = new ConfigChain(user, store, company, org);
+    private final ConfigChain fullChain = new ConfigChain(user, store, org);
 
     private static ConfigDefinition def(Set<ConfigScope> scopes, boolean userOverridable) {
         return new ConfigDefinition(UUID.randomUUID(), "k", "PLATFORM", "GENERAL", "K", null, "STRING", null, null,
@@ -43,7 +42,7 @@ class ConfigurationResolverTest {
 
     @Test
     void mostSpecificScopeWins() {
-        var all = values(ConfigScope.PLATFORM, "p", ConfigScope.ORGANIZATION, "o", ConfigScope.COMPANY, "c",
+        var all = values(ConfigScope.PLATFORM, "p", ConfigScope.ORGANIZATION, "o",
                 ConfigScope.STORE, "s", ConfigScope.USER, "u");
         ConfigDefinition d = def(EnumSet.allOf(ConfigScope.class), true);
         assertThat(ConfigurationResolver.resolve(d, fullChain, all).value().asText()).isEqualTo("u");
@@ -51,8 +50,6 @@ class ConfigurationResolverTest {
         all.remove(ConfigScope.USER);
         assertThat(ConfigurationResolver.resolve(d, fullChain, all).source()).isEqualTo(ConfigScope.STORE);
         all.remove(ConfigScope.STORE);
-        assertThat(ConfigurationResolver.resolve(d, fullChain, all).source()).isEqualTo(ConfigScope.COMPANY);
-        all.remove(ConfigScope.COMPANY);
         assertThat(ConfigurationResolver.resolve(d, fullChain, all).source()).isEqualTo(ConfigScope.ORGANIZATION);
         all.remove(ConfigScope.ORGANIZATION);
         ResolvedConfig platform = ConfigurationResolver.resolve(d, fullChain, all);
@@ -72,7 +69,7 @@ class ConfigurationResolverTest {
     void valuesAtDisallowedScopesAreIgnored() {
         ConfigDefinition d = def(EnumSet.of(ConfigScope.PLATFORM, ConfigScope.ORGANIZATION), false);
         ResolvedConfig r = ConfigurationResolver.resolve(d, fullChain,
-                values(ConfigScope.STORE, "s", ConfigScope.COMPANY, "c", ConfigScope.ORGANIZATION, "o"));
+                values(ConfigScope.STORE, "s", ConfigScope.ORGANIZATION, "o"));
         assertThat(r.value().asText()).isEqualTo("o");
         assertThat(r.sourceId()).isEqualTo(org);
     }
@@ -80,7 +77,7 @@ class ConfigurationResolverTest {
     @Test
     void scopesMissingFromChainAreSkipped() {
         ConfigDefinition d = def(EnumSet.allOf(ConfigScope.class), true);
-        ConfigChain orgOnly = new ConfigChain(null, null, null, org);
+        ConfigChain orgOnly = new ConfigChain(null, null, org);
         ResolvedConfig r = ConfigurationResolver.resolve(d, orgOnly,
                 values(ConfigScope.STORE, "s", ConfigScope.ORGANIZATION, "o"));
         assertThat(r.value().asText()).isEqualTo("o");

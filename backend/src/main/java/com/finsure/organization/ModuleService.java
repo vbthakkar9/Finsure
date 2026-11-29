@@ -9,7 +9,6 @@ import com.finsure.authorization.CommonAuthorizationService;
 import com.finsure.authorization.ContextAccessDeniedException;
 import com.finsure.authorization.ScopeType;
 import com.finsure.common.exception.BusinessException;
-import com.finsure.organization.dto.OrganizationDtos.FeatureDto;
 import com.finsure.organization.dto.OrganizationDtos.ModuleDto;
 import com.finsure.security.principal.SecurityUtils;
 import com.finsure.subscription.SubscriptionService;
@@ -26,7 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Module enablement and feature flags of an organization (spec §10 SaaS, §12 configuration-driven
+ * Module enablement of an organization (spec §10 SaaS, §12 configuration-driven
  * module activation). Modules can only be enabled when they are available and included in the
  * tenant's subscription plan. Disabling keeps all data. Permissions and settings of a disabled
  * module stop applying on the next request because authorization reads enablement from the database.
@@ -55,25 +54,6 @@ public class ModuleService {
                 (rs, i) -> new ModuleDto(rs.getString("code"), rs.getString("name"), rs.getString("description"),
                         rs.getBoolean("enabled"), rs.getBoolean("is_available"), rs.getBoolean("is_core"),
                         rs.getBoolean("is_core") || inPlan.contains(rs.getString("code"))), orgId);
-    }
-
-    @Transactional(readOnly = true)
-    public List<FeatureDto> features(UUID orgId) {
-        Set<String> enabledModules = moduleAccess.enabledModules(orgId);
-        return jdbc.query("""
-                        SELECT fd.code, fd.module_code, fd.name, fd.description, fd.default_enabled, ofe.enabled AS override
-                        FROM feature_definitions fd
-                        JOIN module_definitions md ON md.code = fd.module_code
-                        LEFT JOIN organization_features ofe ON ofe.feature_code = fd.code AND ofe.organization_id = ?
-                        ORDER BY md.display_order, fd.name""",
-                (rs, i) -> {
-                    Boolean override = (Boolean) rs.getObject("override");
-                    boolean moduleEnabled = enabledModules.contains(rs.getString("module_code"));
-                    boolean value = override != null ? override : rs.getBoolean("default_enabled");
-                    return new FeatureDto(rs.getString("code"), rs.getString("module_code"), rs.getString("name"),
-                            rs.getString("description"), value && moduleEnabled, rs.getBoolean("default_enabled"),
-                            override != null, moduleEnabled);
-                }, orgId);
     }
 
     /** Enables or disables a module. Requires MODULE_MANAGE in the organization. */
@@ -113,34 +93,6 @@ public class ModuleService {
                     Map.of("module", code), before, enabled);
         }
         return modules(orgId).stream().filter(m -> m.code().equals(code)).findFirst().orElseThrow();
-    }
-
-    /** Sets a feature switch. A feature can only be turned on while its module is enabled. */
-    @Transactional
-    public FeatureDto setFeature(UUID orgId, String code, boolean enabled) {
-        AuthorizedContext ctx = requireManage(orgId);
-        List<String> modules = jdbc.queryForList("SELECT module_code FROM feature_definitions WHERE code = ?",
-                String.class, code);
-        if (modules.isEmpty()) {
-            throw BusinessException.notFound("Feature");
-        }
-        if (enabled && !moduleAccess.isModuleEnabled(orgId, modules.get(0))) {
-            throw BusinessException.badRequest("MODULE_DISABLED", "Enable the module of this feature first");
-        }
-        boolean before = moduleAccess.isFeatureEnabled(orgId, code);
-        UUID actor = SecurityUtils.currentUserId();
-        jdbc.update("""
-                        INSERT INTO organization_features (tenant_id, organization_id, feature_code, enabled, created_by, updated_by)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                        ON CONFLICT (organization_id, feature_code) DO UPDATE
-                        SET enabled = EXCLUDED.enabled, updated_at = now(), updated_by = EXCLUDED.updated_by,
-                            version = organization_features.version + 1""",
-                ctx.tenantId(), orgId, code, enabled, actor, actor);
-        if (before != enabled) {
-            audit(ctx, enabled ? "FEATURE_ENABLED" : "FEATURE_DISABLED", "organization_feature",
-                    Map.of("feature", code), before, enabled);
-        }
-        return features(orgId).stream().filter(f -> f.code().equals(code)).findFirst().orElseThrow();
     }
 
     private AuthorizedContext requireManage(UUID orgId) {

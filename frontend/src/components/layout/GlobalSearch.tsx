@@ -15,7 +15,7 @@ interface SearchOption {
 }
 
 /**
- * Global search over what exists in this release: pages, companies and stores the user can
+ * Global search over what exists in this release: pages and stores the user can
  * access. Module records (products, invoices ...) will be added as those modules ship.
  */
 export function GlobalSearch() {
@@ -27,15 +27,9 @@ export function GlobalSearch() {
     const result: SearchOption[] = NAV_ITEMS.filter((n) => !n.anyOf || canAny(...n.anyOf)).map((n) => ({
       id: `page-${n.path}`, label: n.label, group: 'Pages', go: () => navigate(n.path),
     }));
-    for (const company of ctx.organization?.companies ?? []) {
-      if (company.fullAccess) {
-        result.push({ id: `c-${company.id}`, label: company.name, group: 'Companies', hint: 'Open company',
-          go: () => navigate(`/companies/${company.id}`) });
-      }
-      for (const store of company.stores) {
-        result.push({ id: `s-${store.id}`, label: store.name, group: 'Stores', hint: [store.code, store.city].filter(Boolean).join(' · '),
-          go: () => navigate(`/stores/${store.id}`) });
-      }
+    for (const store of ctx.organization?.stores ?? []) {
+      result.push({ id: `s-${store.id}`, label: store.name, group: 'Stores', hint: [store.code, store.city].filter(Boolean).join(' · '),
+        go: () => navigate(`/stores/${store.id}`) });
     }
     return result;
   }, [ctx.organization, canAny, navigate]);
