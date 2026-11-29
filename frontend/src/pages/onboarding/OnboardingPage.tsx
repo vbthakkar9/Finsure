@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { companyApi, onboardingApi, type OnboardingStoreItem } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useBusinessContext } from '@/context/BusinessContext';
+import { usePermissions } from '@/hooks/usePermissions';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, TableSkeleton } from '@/components/common/States';
 import { FormSelect, FormTextField } from '@/components/forms/FormFields';
@@ -42,6 +43,7 @@ type WizardForm = z.infer<typeof wizardSchema>;
 export function OnboardingPage() {
   const ctx = useBusinessContext();
   const navigate = useNavigate();
+  const { can } = usePermissions();
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const orgId = ctx.selection?.organizationId;
@@ -99,6 +101,18 @@ export function OnboardingPage() {
               </ListItem>
             ))}
           </List>
+          {can('USER_MANAGE') && (
+            <>
+              <Divider />
+              <CardContent>
+                <Typography variant="subtitle2">Invite your team (optional)</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  Give pharmacists and counter staff access to the stores they work in.
+                </Typography>
+                <Button size="small" variant="outlined" onClick={() => navigate('/users')}>Invite users</Button>
+              </CardContent>
+            </>
+          )}
         </Card>
 
         <Card>

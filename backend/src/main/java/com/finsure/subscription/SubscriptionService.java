@@ -92,6 +92,16 @@ public class SubscriptionService {
         check(limits(tenantId).maxStores(), countStores(tenantId), additional, "stores");
     }
 
+    /**
+     * Seats: distinct people who are members (active, suspended or invited) of any organization
+     * of the tenant, plus pending unexpired invitations for people who are not members yet.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void assertCanAddUsers(UUID tenantId, int additional) {
+        lockTenant(tenantId);
+        check(limits(tenantId).maxUsers(), countUsers(tenantId), additional, "users");
+    }
+
     private void lockTenant(UUID tenantId) {
         jdbc.queryForList("SELECT id FROM tenants WHERE id = ? FOR UPDATE", UUID.class, tenantId);
     }
@@ -122,9 +132,15 @@ public class SubscriptionService {
     }
 
     private long countUsers(UUID tenantId) {
-        return count("""
-                SELECT count(DISTINCT user_id) FROM organization_members
-                WHERE tenant_id = ? AND status IN ('ACTIVE', 'INVITED')""", tenantId);
+        Long value = jdbc.queryForObject("""
+                SELECT count(*) FROM (
+                    SELECT lower(u.email) FROM organization_members om JOIN users u ON u.id = om.user_id
+                    WHERE om.tenant_id = ? AND om.status IN ('ACTIVE', 'SUSPENDED', 'INVITED')
+                    UNION
+                    SELECT lower(i.email) FROM organization_invitations i
+                    WHERE i.tenant_id = ? AND i.status = 'PENDING' AND i.expires_at > now()) seats""",
+                Long.class, tenantId, tenantId);
+        return value == null ? 0 : value;
     }
 
     private long count(String sql, UUID tenantId) {

@@ -6,6 +6,11 @@ const COLORS: Record<string, 'success' | 'default' | 'warning' | 'error'> = {
   SUSPENDED: 'warning',
   CLOSED: 'error',
   TRIAL: 'warning',
+  PENDING: 'warning',
+  ACCEPTED: 'success',
+  EXPIRED: 'default',
+  CANCELLED: 'default',
+  REMOVED: 'error',
 };
 
 export function StatusChip({ status }: { status: string }) {

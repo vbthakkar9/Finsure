@@ -222,6 +222,117 @@ public class StoreService {
         return mapper.toDto(b);
     }
 
+    @Transactional
+    public BranchDto updateBranch(UUID storeId, UUID branchId, BranchRequest request) {
+        Store store = load(storeId);
+        Branch b = branchRepository.findByIdAndStoreId(branchId, storeId).orElseThrow(() -> BusinessException.notFound("Branch"));
+        BranchDto before = mapper.toDto(b);
+        String code = request.code().toUpperCase(Locale.ROOT);
+        if (branchRepository.existsOtherWithCode(storeId, code, branchId)) {
+            throw BusinessException.conflict("BRANCH_CODE_EXISTS", "Branch code " + code + " already exists");
+        }
+        b.setCode(code);
+        b.setName(request.name().trim());
+        b.setAddressLine1(blankToNull(request.addressLine1()));
+        b.setCity(blankToNull(request.city()));
+        b.setStateCode(blankToNull(request.stateCode()));
+        b.setPincode(blankToNull(request.pincode()));
+        BranchDto after = mapper.toDto(branchRepository.saveAndFlush(b));
+        auditService.record(AuditEvent.builder().tenantId(store.getTenantId()).organizationId(store.getOrganizationId())
+                .companyId(store.getCompanyId()).storeId(storeId).category(AuditCategory.DATA).action("BRANCH_UPDATED")
+                .entityType("branch").entityId(branchId).before(before).after(after).build());
+        return after;
+    }
+
+    @Transactional
+    public BranchDto setBranchStatus(UUID storeId, UUID branchId, boolean active) {
+        Store store = load(storeId);
+        Branch b = branchRepository.findByIdAndStoreId(branchId, storeId).orElseThrow(() -> BusinessException.notFound("Branch"));
+        String status = active ? "ACTIVE" : "INACTIVE";
+        if (!status.equals(b.getStatus())) {
+            b.setStatus(status);
+            b = branchRepository.saveAndFlush(b);
+            auditService.record(AuditEvent.builder().tenantId(store.getTenantId()).organizationId(store.getOrganizationId())
+                    .companyId(store.getCompanyId()).storeId(storeId).category(AuditCategory.DATA)
+                    .action(active ? "BRANCH_ACTIVATED" : "BRANCH_DEACTIVATED").entityType("branch").entityId(branchId)
+                    .details(Map.of("code", b.getCode())).build());
+        }
+        return mapper.toDto(b);
+    }
+
+    @Transactional
+    public WarehouseDto updateWarehouse(UUID storeId, UUID warehouseId, WarehouseRequest request) {
+        Store store = load(storeId);
+        Warehouse w = warehouseRepository.findByIdAndStoreId(warehouseId, storeId)
+                .orElseThrow(() -> BusinessException.notFound("Warehouse"));
+        WarehouseDto before = mapper.toDto(w);
+        String code = request.code().toUpperCase(Locale.ROOT);
+        if (warehouseRepository.existsOtherWithCode(storeId, code, warehouseId)) {
+            throw BusinessException.conflict("WAREHOUSE_CODE_EXISTS", "Warehouse code " + code + " already exists");
+        }
+        w.setCode(code);
+        w.setName(request.name().trim());
+        w.setAddressLine1(blankToNull(request.addressLine1()));
+        w.setCity(blankToNull(request.city()));
+        WarehouseDto after = mapper.toDto(warehouseRepository.saveAndFlush(w));
+        auditService.record(AuditEvent.builder().tenantId(store.getTenantId()).organizationId(store.getOrganizationId())
+                .companyId(store.getCompanyId()).storeId(storeId).category(AuditCategory.DATA).action("WAREHOUSE_UPDATED")
+                .entityType("warehouse").entityId(warehouseId).before(before).after(after).build());
+        return after;
+    }
+
+    /**
+     * Activates or deactivates a warehouse. The default warehouse cannot be deactivated while
+     * warehouse mode is on (make another warehouse the default, or turn warehouse mode off).
+     */
+    @Transactional
+    public WarehouseDto setWarehouseStatus(UUID storeId, UUID warehouseId, boolean active) {
+        Store store = load(storeId);
+        Warehouse w = warehouseRepository.findByIdAndStoreId(warehouseId, storeId)
+                .orElseThrow(() -> BusinessException.notFound("Warehouse"));
+        if (active && !store.isWarehouseEnabled()) {
+            throw BusinessException.badRequest("WAREHOUSE_DISABLED", "Enable warehouse support for this store first");
+        }
+        if (!active && w.isDefaultWarehouse()) {
+            throw BusinessException.badRequest("WAREHOUSE_DEFAULT",
+                    "The default warehouse cannot be deactivated. Make another warehouse the default first.");
+        }
+        String status = active ? "ACTIVE" : "INACTIVE";
+        if (!status.equals(w.getStatus())) {
+            w.setStatus(status);
+            w = warehouseRepository.saveAndFlush(w);
+            auditService.record(AuditEvent.builder().tenantId(store.getTenantId()).organizationId(store.getOrganizationId())
+                    .companyId(store.getCompanyId()).storeId(storeId).category(AuditCategory.DATA)
+                    .action(active ? "WAREHOUSE_ACTIVATED" : "WAREHOUSE_DEACTIVATED").entityType("warehouse")
+                    .entityId(warehouseId).details(Map.of("code", w.getCode())).build());
+        }
+        return mapper.toDto(w);
+    }
+
+    @Transactional
+    public WarehouseDto makeDefaultWarehouse(UUID storeId, UUID warehouseId) {
+        Store store = load(storeId);
+        Warehouse w = warehouseRepository.findByIdAndStoreId(warehouseId, storeId)
+                .orElseThrow(() -> BusinessException.notFound("Warehouse"));
+        if (!"ACTIVE".equals(w.getStatus())) {
+            throw BusinessException.badRequest("WAREHOUSE_INACTIVE", "Only an active warehouse can be the default");
+        }
+        if (w.isDefaultWarehouse()) {
+            return mapper.toDto(w);
+        }
+        warehouseRepository.findByStoreIdAndDefaultWarehouseTrue(storeId).ifPresent(current -> {
+            current.setDefaultWarehouse(false);
+            warehouseRepository.saveAndFlush(current);
+        });
+        w.setDefaultWarehouse(true);
+        w = warehouseRepository.saveAndFlush(w);
+        auditService.record(AuditEvent.builder().tenantId(store.getTenantId()).organizationId(store.getOrganizationId())
+                .companyId(store.getCompanyId()).storeId(storeId).category(AuditCategory.DATA)
+                .action("WAREHOUSE_DEFAULT_CHANGED").entityType("warehouse").entityId(warehouseId)
+                .details(Map.of("code", w.getCode())).build());
+        return mapper.toDto(w);
+    }
+
     // ------------------------------------------------------------ helpers
 
     private void apply(Store store, Company company, StoreDetails d) {

@@ -7,9 +7,10 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import { z } from 'zod';
-import { companyApi, storeApi } from '@/api/endpoints';
+import { branchWarehouseApi, companyApi, storeApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useBusinessContext } from '@/context/BusinessContext';
+import { useStorePermissions } from '@/hooks/usePermissions';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, TableSkeleton } from '@/components/common/States';
 import { StatusChip } from '@/components/common/StatusChip';
@@ -118,14 +119,31 @@ const codeNameSchema = z.object({
 type CodeNameForm = z.infer<typeof codeNameSchema>;
 
 function WarehousesPanel({ store }: { store: Store }) {
+  const queryClient = useQueryClient();
+  const { enqueueSnackbar } = useSnackbar();
+  const { can } = useStorePermissions(store.id);
+  const canManage = can('WAREHOUSE_MANAGE');
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Warehouse | null>(null);
+  const [deactivating, setDeactivating] = useState<Warehouse | null>(null);
   const { data, isPending, error } = useQuery({ queryKey: ['warehouses', store.id], queryFn: () => storeApi.warehouses(store.id) });
+  const action = useMutation({
+    mutationFn: ({ w, op }: { w: Warehouse; op: 'activate' | 'deactivate' | 'default' }) =>
+      op === 'default' ? branchWarehouseApi.makeDefaultWarehouse(store.id, w.id)
+        : branchWarehouseApi.setWarehouseActive(store.id, w.id, op === 'activate'),
+    onSuccess: (w, { op }) => {
+      setDeactivating(null);
+      queryClient.invalidateQueries({ queryKey: ['warehouses', store.id] });
+      enqueueSnackbar(op === 'default' ? `${w.name} is now the default warehouse` : `Warehouse ${op === 'activate' ? 'activated' : 'deactivated'}`, { variant: 'success' });
+    },
+    onError: (e) => { setDeactivating(null); enqueueSnackbar(errorMessage(e), { variant: 'error' }); },
+  });
   if (error) return <ErrorState error={error} />;
   return (
     <Card>
       <CardHeader title="Warehouses" titleTypographyProps={{ variant: 'h6' }}
         subheader={store.warehouseEnabled ? 'Stock locations under this store' : 'Warehouse support is off: the store itself holds the stock. Enable it in Details.'}
-        action={store.warehouseEnabled && <Button startIcon={<AddIcon />} onClick={() => setOpen(true)}>Add warehouse</Button>} />
+        action={store.warehouseEnabled && canManage && <Button startIcon={<AddIcon />} onClick={() => setOpen(true)}>Add warehouse</Button>} />
       <CardContent>
         {isPending ? <TableSkeleton rows={2} /> : (
           <DataTable<Warehouse> rows={data ?? []} rowKey={(w) => w.id} emptyMessage="No warehouses"
@@ -134,24 +152,55 @@ function WarehousesPanel({ store }: { store: Store }) {
               { key: 'name', header: 'Name', value: (w) => w.name, render: (w) => <>{w.name} {w.defaultWarehouse && <Chip size="small" label="Default" sx={{ ml: 1 }} />}</> },
               { key: 'city', header: 'City', value: (w) => w.city ?? '', render: (w) => w.city ?? '-' },
               { key: 'status', header: 'Status', value: (w) => w.status, render: (w) => <StatusChip status={w.status} /> },
+              {
+                key: 'actions', header: '', align: 'right',
+                render: (w) => canManage && store.warehouseEnabled && (
+                  <Stack direction="row" spacing={1} justifyContent="flex-end">
+                    <Button size="small" onClick={() => setEditing(w)}>Edit</Button>
+                    {w.status === 'ACTIVE' && !w.defaultWarehouse && <Button size="small" onClick={() => action.mutate({ w, op: 'default' })} disabled={action.isPending}>Make default</Button>}
+                    {w.status === 'ACTIVE' && !w.defaultWarehouse && <Button size="small" color="warning" onClick={() => setDeactivating(w)}>Deactivate</Button>}
+                    {w.status === 'INACTIVE' && <Button size="small" onClick={() => action.mutate({ w, op: 'activate' })} disabled={action.isPending}>Activate</Button>}
+                  </Stack>
+                ),
+              },
             ]} />
         )}
       </CardContent>
-      {open && <CodeNameDialog title="Add warehouse" showState={false} onClose={() => setOpen(false)}
+      {open && <CodeNameDialog title="Add warehouse" successMessage="Warehouse added" showState={false} onClose={() => setOpen(false)}
         save={(v) => storeApi.addWarehouse(store.id, compact({ code: v.code, name: v.name, addressLine1: v.addressLine1, city: v.city }))}
         invalidateKey={['warehouses', store.id]} />}
+      {editing && <CodeNameDialog title="Edit warehouse" successMessage="Warehouse updated" showState={false} onClose={() => setEditing(null)}
+        initial={{ code: editing.code, name: editing.name, addressLine1: editing.addressLine1 ?? '', city: editing.city ?? '', stateCode: '', pincode: '' }}
+        save={(v) => branchWarehouseApi.updateWarehouse(store.id, editing.id, compact({ code: v.code, name: v.name, addressLine1: v.addressLine1, city: v.city }))}
+        invalidateKey={['warehouses', store.id]} />}
+      <ConfirmDialog open={!!deactivating} title="Deactivate warehouse"
+        message={`${deactivating?.name ?? ''} will no longer be available as a stock location.`} confirmLabel="Deactivate" destructive
+        busy={action.isPending} onConfirm={() => deactivating && action.mutate({ w: deactivating, op: 'deactivate' })} onClose={() => setDeactivating(null)} />
     </Card>
   );
 }
 
 function BranchesPanel({ store }: { store: Store }) {
+  const queryClient = useQueryClient();
+  const { enqueueSnackbar } = useSnackbar();
+  const { can } = useStorePermissions(store.id);
+  const canManage = can('BRANCH_MANAGE');
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Branch | null>(null);
   const { data, isPending, error } = useQuery({ queryKey: ['branches', store.id], queryFn: () => storeApi.branches(store.id) });
+  const toggle = useMutation({
+    mutationFn: (b: Branch) => branchWarehouseApi.setBranchActive(store.id, b.id, b.status !== 'ACTIVE'),
+    onSuccess: (b) => {
+      queryClient.invalidateQueries({ queryKey: ['branches', store.id] });
+      enqueueSnackbar(`Branch ${b.status === 'ACTIVE' ? 'activated' : 'deactivated'}`, { variant: 'success' });
+    },
+    onError: (e) => enqueueSnackbar(errorMessage(e), { variant: 'error' }),
+  });
   if (error) return <ErrorState error={error} />;
   return (
     <Card>
       <CardHeader title="Branches" titleTypographyProps={{ variant: 'h6' }} subheader="Optional counters or satellite outlets of this store"
-        action={<Button startIcon={<AddIcon />} onClick={() => setOpen(true)}>Add branch</Button>} />
+        action={canManage && <Button startIcon={<AddIcon />} onClick={() => setOpen(true)}>Add branch</Button>} />
       <CardContent>
         {isPending ? <TableSkeleton rows={2} /> : (
           <DataTable<Branch> rows={data ?? []} rowKey={(b) => b.id} emptyMessage="No branches. Branches are optional."
@@ -160,29 +209,44 @@ function BranchesPanel({ store }: { store: Store }) {
               { key: 'name', header: 'Name', value: (b) => b.name, render: (b) => b.name },
               { key: 'city', header: 'City', value: (b) => b.city ?? '', render: (b) => b.city ?? '-' },
               { key: 'status', header: 'Status', value: (b) => b.status, render: (b) => <StatusChip status={b.status} /> },
+              {
+                key: 'actions', header: '', align: 'right',
+                render: (b) => canManage && (
+                  <Stack direction="row" spacing={1} justifyContent="flex-end">
+                    <Button size="small" onClick={() => setEditing(b)}>Edit</Button>
+                    <Button size="small" color={b.status === 'ACTIVE' ? 'warning' : 'primary'} onClick={() => toggle.mutate(b)} disabled={toggle.isPending}>
+                      {b.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                    </Button>
+                  </Stack>
+                ),
+              },
             ]} />
         )}
       </CardContent>
-      {open && <CodeNameDialog title="Add branch" showState onClose={() => setOpen(false)}
+      {open && <CodeNameDialog title="Add branch" successMessage="Branch added" showState onClose={() => setOpen(false)}
         save={(v) => storeApi.addBranch(store.id, compact(v))} invalidateKey={['branches', store.id]} />}
+      {editing && <CodeNameDialog title="Edit branch" successMessage="Branch updated" showState onClose={() => setEditing(null)}
+        initial={{ code: editing.code, name: editing.name, addressLine1: editing.addressLine1 ?? '', city: editing.city ?? '', stateCode: editing.stateCode ?? '', pincode: editing.pincode ?? '' }}
+        save={(v) => branchWarehouseApi.updateBranch(store.id, editing.id, compact(v))} invalidateKey={['branches', store.id]} />}
     </Card>
   );
 }
 
-function CodeNameDialog({ title, showState, onClose, save, invalidateKey }: {
-  title: string; showState: boolean; onClose: () => void; save: (v: CodeNameForm) => Promise<unknown>; invalidateKey: unknown[];
+function CodeNameDialog({ title, successMessage, showState, onClose, save, invalidateKey, initial }: {
+  title: string; successMessage: string; showState: boolean; onClose: () => void; save: (v: CodeNameForm) => Promise<unknown>;
+  invalidateKey: unknown[]; initial?: CodeNameForm;
 }) {
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const { control, handleSubmit } = useForm<CodeNameForm>({
-    resolver: zodResolver(codeNameSchema), defaultValues: { code: '', name: '', addressLine1: '', city: '', stateCode: '', pincode: '' },
+    resolver: zodResolver(codeNameSchema), defaultValues: initial ?? { code: '', name: '', addressLine1: '', city: '', stateCode: '', pincode: '' },
   });
   const mutation = useMutation({
     mutationFn: save,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: invalidateKey });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      enqueueSnackbar(`${title.replace('Add ', '')} added`, { variant: 'success' });
+      enqueueSnackbar(successMessage, { variant: 'success' });
       onClose();
     },
   });

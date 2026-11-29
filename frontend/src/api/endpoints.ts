@@ -17,6 +17,16 @@ import type {
   Store,
   StoreDetailsInput,
   Warehouse,
+  Invitation,
+  InvitationPreview,
+  Member,
+  MemberDetail,
+  PageResult,
+  Permission,
+  Role,
+  RoleAssignment,
+  ScopeType,
+  SessionInfo,
 } from '@/types/api';
 
 export interface RegisterInput {
@@ -63,6 +73,11 @@ export const meApi = {
   context: () => api.get<OrgNode[]>('/me/context'),
   permissions: () => api.get<EffectivePermissions>('/me/permissions'),
   preferences: () => api.get<EffectiveConfig[]>('/me/preferences'),
+  /** Blank company/store headers = organization level, regardless of the selected context. */
+  organizationPermissions: () =>
+    api.get<EffectivePermissions>('/me/permissions', { headers: { 'X-Company-Id': '', 'X-Store-Id': '' } }),
+  storePermissions: (storeId: string) =>
+    api.get<EffectivePermissions>('/me/permissions', { headers: { 'X-Store-Id': storeId, 'X-Company-Id': '' } }),
 };
 
 export const organizationApi = {
@@ -119,4 +134,88 @@ export const notificationApi = {
   list: () => api.get<NotificationList>('/notifications', { params: { limit: 20 } }),
   markRead: (id: string) => api.post<void>(`/notifications/${id}/read`),
   markAllRead: () => api.post<void>('/notifications/read-all'),
+};
+
+// ---------------------------------------------------------------- Phase 2
+
+export interface MemberQuery {
+  status?: string;
+  q?: string;
+  roleId?: string;
+  storeId?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface InviteInput {
+  email: string;
+  fullName?: string;
+  roleId: string;
+  scopeType: ScopeType;
+  scopeId?: string | null;
+}
+
+export interface RoleInput {
+  code?: string;
+  name: string;
+  description?: string;
+  scopeLevel: ScopeType;
+  permissions: string[];
+}
+
+export const memberApi = {
+  list: (query: MemberQuery) => api.get<PageResult<Member>>('/users', { params: query }),
+  get: (userId: string) => api.get<MemberDetail>(`/users/${userId}`),
+  suspend: (userId: string) => api.post<MemberDetail>(`/users/${userId}/suspend`),
+  reactivate: (userId: string) => api.post<MemberDetail>(`/users/${userId}/reactivate`),
+  remove: (userId: string) => api.delete<void>(`/users/${userId}`),
+  assignRole: (userId: string, body: { roleId: string; scopeType: ScopeType; scopeId?: string | null }) =>
+    api.post<MemberDetail>(`/users/${userId}/roles`, body),
+  revokeRole: (userId: string, a: RoleAssignment) => api.delete<MemberDetail>(`/users/${userId}/roles/${a.scopeType}/${a.id}`),
+  sessions: (userId: string) => api.get<SessionInfo[]>(`/admin/users/${userId}/sessions`),
+  revokeSessions: (userId: string) => api.delete<{ revoked: number }>(`/admin/users/${userId}/sessions`),
+};
+
+export const invitationApi = {
+  list: () => api.get<Invitation[]>('/invitations'),
+  create: (input: InviteInput) => api.post<Invitation>('/invitations', input),
+  resend: (id: string) => api.post<Invitation>(`/invitations/${id}/resend`),
+  cancel: (id: string) => api.delete<void>(`/invitations/${id}`),
+  preview: (token: string) => api.post<InvitationPreview>('/invitations/preview', { token }),
+  accept: (body: { token: string; fullName?: string; mobile?: string; password: string }) =>
+    api.post<Me>('/invitations/accept', body),
+};
+
+export const roleApi = {
+  permissions: () => api.get<Permission[]>('/permissions'),
+  list: () => api.get<Role[]>('/roles'),
+  get: (id: string) => api.get<Role>(`/roles/${id}`),
+  create: (input: RoleInput) => api.post<Role>('/roles', input),
+  update: (id: string, body: { name: string; description?: string; permissions: string[]; version: number }) =>
+    api.put<Role>(`/roles/${id}`, body),
+  clone: (id: string, body: { name: string; code?: string }) => api.post<Role>(`/roles/${id}/clone`, body),
+  deactivate: (id: string) => api.post<Role>(`/roles/${id}/deactivate`),
+  activate: (id: string) => api.post<Role>(`/roles/${id}/activate`),
+  remove: (id: string) => api.delete<void>(`/roles/${id}`),
+};
+
+export const profileApi = {
+  update: (body: { fullName: string; mobile?: string }) => api.put<void>('/me/profile', body),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    api.post<{ sessionsEnded: number }>('/me/change-password', { currentPassword, newPassword }),
+  sessions: () => api.get<SessionInfo[]>('/auth/sessions'),
+  revokeSession: (handle: string) => api.delete<void>(`/auth/sessions/${handle}`),
+};
+
+export const branchWarehouseApi = {
+  updateBranch: (storeId: string, branchId: string, body: { code: string; name: string; addressLine1?: string; city?: string; stateCode?: string; pincode?: string }) =>
+    api.put<Branch>(`/stores/${storeId}/branches/${branchId}`, body),
+  setBranchActive: (storeId: string, branchId: string, active: boolean) =>
+    api.post<Branch>(`/stores/${storeId}/branches/${branchId}/${active ? 'activate' : 'deactivate'}`),
+  updateWarehouse: (storeId: string, warehouseId: string, body: { code: string; name: string; addressLine1?: string; city?: string }) =>
+    api.put<Warehouse>(`/stores/${storeId}/warehouses/${warehouseId}`, body),
+  setWarehouseActive: (storeId: string, warehouseId: string, active: boolean) =>
+    api.post<Warehouse>(`/stores/${storeId}/warehouses/${warehouseId}/${active ? 'activate' : 'deactivate'}`),
+  makeDefaultWarehouse: (storeId: string, warehouseId: string) =>
+    api.post<Warehouse>(`/stores/${storeId}/warehouses/${warehouseId}/make-default`),
 };

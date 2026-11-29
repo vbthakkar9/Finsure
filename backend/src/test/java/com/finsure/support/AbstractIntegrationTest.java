@@ -142,6 +142,66 @@ public abstract class AbstractIntegrationTest {
                 SELECT ?, ?, ?, id FROM roles WHERE code = ? AND is_system""", tenantId, companyId, userId, roleCode);
     }
 
+    protected void assignOrgRole(UUID tenantId, UUID orgId, UUID userId, String roleCode) {
+        jdbc.update("""
+                INSERT INTO user_roles (tenant_id, organization_id, user_id, role_id)
+                SELECT ?, ?, ?, id FROM roles WHERE code = ? AND is_system""", tenantId, orgId, userId, roleCode);
+    }
+
+    protected UUID systemRoleId(String code) {
+        return jdbc.queryForObject("SELECT id FROM roles WHERE code = ? AND is_system", UUID.class, code);
+    }
+
+    /** Creates an active member with the given organization-level system role and logs them in. */
+    protected Cookie orgMemberWithRole(Owner owner, String roleCode, String emailPrefix) throws Exception {
+        String email = uniqueEmail(emailPrefix);
+        UUID user = createUser(email);
+        UUID tenant = tenantOf(owner.orgId());
+        addOrgMember(tenant, owner.orgId(), user);
+        assignOrgRole(tenant, owner.orgId(), user, roleCode);
+        return login(email, PASSWORD);
+    }
+
+    /** The token from the most recent email sent to the address (invitation or reset link). */
+    protected String lastEmailToken(String email) {
+        org.mockito.ArgumentCaptor<String> body = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.Mockito.verify(notificationSender, org.mockito.Mockito.atLeastOnce())
+                .sendEmail(org.mockito.ArgumentMatchers.eq(email), org.mockito.ArgumentMatchers.anyString(), body.capture());
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("token=([A-Za-z0-9_-]+)")
+                .matcher(body.getAllValues().get(body.getAllValues().size() - 1));
+        if (!m.find()) {
+            throw new AssertionError("No token in email");
+        }
+        return m.group(1);
+    }
+
+    /** Invites an email through the API and returns the token from the captured email. */
+    protected String invite(Owner owner, String email, String roleCode, String scopeType, UUID scopeId) throws Exception {
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("email", email);
+        body.put("fullName", "Invited " + email);
+        body.put("roleId", systemRoleId(roleCode));
+        body.put("scopeType", scopeType);
+        body.put("scopeId", scopeId);
+        mvc.perform(withContext(post("/api/v1/invitations"), owner.cookie(), owner.orgId(), null, null)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isCreated());
+        return lastEmailToken(email);
+    }
+
+    /** Accepts an invitation as a new user; returns the new session cookie. */
+    protected Cookie acceptAsNewUser(String token) throws Exception {
+        MvcResult result = mvc.perform(post("/api/v1/invitations/accept").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", token, "fullName", "New Member", "password", PASSWORD))))
+                .andExpect(status().isOk())
+                .andReturn();
+        return sessionCookie(result);
+    }
+
+    protected UUID userIdOf(String email) {
+        return jdbc.queryForObject("SELECT id FROM users WHERE lower(email) = lower(?)", UUID.class, email);
+    }
+
     protected UUID tenantOf(UUID orgId) {
         return jdbc.queryForObject("SELECT tenant_id FROM organizations WHERE id = ?", UUID.class, orgId);
     }

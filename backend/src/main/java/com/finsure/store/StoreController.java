@@ -85,4 +85,49 @@ public class StoreController {
     public ApiResponse<BranchDto> addBranch(@PathVariable UUID storeId, @Valid @RequestBody BranchRequest request) {
         return ApiResponse.ok(storeService.addBranch(storeId, request));
     }
+
+    @PutMapping("/{storeId}/branches/{branchId}")
+    @PreAuthorize("@commonAuthorizationService.hasStorePermission(authentication, #storeId, 'BRANCH_MANAGE')")
+    public ApiResponse<BranchDto> updateBranch(@PathVariable UUID storeId, @PathVariable UUID branchId,
+                                               @Valid @RequestBody BranchRequest request) {
+        return ApiResponse.ok(storeService.updateBranch(storeId, branchId, request));
+    }
+
+    @PostMapping("/{storeId}/branches/{branchId}/deactivate")
+    @PreAuthorize("@commonAuthorizationService.hasStorePermission(authentication, #storeId, 'BRANCH_MANAGE')")
+    public ApiResponse<BranchDto> deactivateBranch(@PathVariable UUID storeId, @PathVariable UUID branchId) {
+        return ApiResponse.ok(storeService.setBranchStatus(storeId, branchId, false));
+    }
+
+    @PostMapping("/{storeId}/branches/{branchId}/activate")
+    @PreAuthorize("@commonAuthorizationService.hasStorePermission(authentication, #storeId, 'BRANCH_MANAGE')")
+    public ApiResponse<BranchDto> activateBranch(@PathVariable UUID storeId, @PathVariable UUID branchId) {
+        return ApiResponse.ok(storeService.setBranchStatus(storeId, branchId, true));
+    }
+
+    @PutMapping("/{storeId}/warehouses/{warehouseId}")
+    @PreAuthorize("@commonAuthorizationService.hasStorePermission(authentication, #storeId, 'WAREHOUSE_MANAGE')")
+    public ApiResponse<WarehouseDto> updateWarehouse(@PathVariable UUID storeId, @PathVariable UUID warehouseId,
+                                                     @Valid @RequestBody WarehouseRequest request) {
+        return ApiResponse.ok(storeService.updateWarehouse(storeId, warehouseId, request));
+    }
+
+    @PostMapping("/{storeId}/warehouses/{warehouseId}/deactivate")
+    @PreAuthorize("@commonAuthorizationService.hasStorePermission(authentication, #storeId, 'WAREHOUSE_MANAGE')")
+    public ApiResponse<WarehouseDto> deactivateWarehouse(@PathVariable UUID storeId, @PathVariable UUID warehouseId) {
+        return ApiResponse.ok(storeService.setWarehouseStatus(storeId, warehouseId, false));
+    }
+
+    @PostMapping("/{storeId}/warehouses/{warehouseId}/activate")
+    @PreAuthorize("@commonAuthorizationService.hasStorePermission(authentication, #storeId, 'WAREHOUSE_MANAGE')")
+    public ApiResponse<WarehouseDto> activateWarehouse(@PathVariable UUID storeId, @PathVariable UUID warehouseId) {
+        return ApiResponse.ok(storeService.setWarehouseStatus(storeId, warehouseId, true));
+    }
+
+    @Operation(summary = "Make a warehouse the store's default stock location")
+    @PostMapping("/{storeId}/warehouses/{warehouseId}/make-default")
+    @PreAuthorize("@commonAuthorizationService.hasStorePermission(authentication, #storeId, 'WAREHOUSE_MANAGE')")
+    public ApiResponse<WarehouseDto> makeDefaultWarehouse(@PathVariable UUID storeId, @PathVariable UUID warehouseId) {
+        return ApiResponse.ok(storeService.makeDefaultWarehouse(storeId, warehouseId));
+    }
 }

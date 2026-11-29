@@ -52,6 +52,8 @@ public class SessionAuthenticationFilter extends OncePerRequestFilter {
             "/api/v1/auth/register",
             "/api/v1/auth/forgot-password",
             "/api/v1/auth/reset-password",
+            "/api/v1/invitations/preview",
+            "/api/v1/invitations/accept",
             "/actuator/health",
             "/actuator/health/**",
             "/actuator/info",

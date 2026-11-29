@@ -14,6 +14,12 @@ import { OrganizationPage } from '@/pages/organizations/OrganizationPage';
 import { OnboardingPage } from '@/pages/onboarding/OnboardingPage';
 import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { AcceptInvitationPage } from '@/pages/auth/AcceptInvitationPage';
+import { UsersPage } from '@/pages/users/UsersPage';
+import { UserDetailPage } from '@/pages/users/UserDetailPage';
+import { RolesPage } from '@/pages/roles/RolesPage';
+import { RoleDetailPage } from '@/pages/roles/RoleDetailPage';
+import { ProfilePage } from '@/pages/profile/ProfilePage';
 
 export function AppRoutes() {
   return (
@@ -27,6 +33,7 @@ export function AppRoutes() {
       </Route>
       <Route element={<AuthLayout />}>
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
       </Route>
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
@@ -38,6 +45,11 @@ export function AppRoutes() {
           <Route path="companies/:companyId" element={<CompanyDetailPage />} />
           <Route path="organization" element={<OrganizationPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="users/:userId" element={<UserDetailPage />} />
+          <Route path="roles" element={<RolesPage />} />
+          <Route path="roles/:roleId" element={<RoleDetailPage />} />
+          <Route path="profile" element={<ProfilePage />} />
           <Route path="404" element={<NotFoundPage />} />
           <Route path="*" element={<Navigate to="/404" replace />} />
         </Route>

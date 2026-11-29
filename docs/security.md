@@ -53,7 +53,8 @@ sequenceDiagram
 * **Login audit**: `login_audit_logs` records success, failure, logout, eviction, revocation and resets.
 
 ### Public endpoints
-`/api/v1/auth/login`, `/register`, `/forgot-password`, `/reset-password`, `/actuator/health`,
+`/api/v1/auth/login`, `/register`, `/forgot-password`, `/reset-password`,
+`/api/v1/invitations/preview`, `/api/v1/invitations/accept`, `/actuator/health`,
 `/actuator/info`, and the OpenAPI docs (disabled by default in `prod`). Everything else requires a
 session. Other `/actuator/**` endpoints require a platform administrator.
 
@@ -69,11 +70,49 @@ session. Other `/actuator/**` endpoints require a platform administrator.
 | Store role | `user_store_roles` + `store_members` | applies to that store only |
 
 System roles: `OWNER`, `ORG_ADMIN` (organization); `COMPANY_MANAGER`, `ACCOUNTANT` (company);
-`STORE_MANAGER`, `BILLING_OPERATOR` (store). Phase 2 adds custom roles per organization.
+`STORE_MANAGER`, `BILLING_OPERATOR` (store). Since Phase 2, organizations can also create custom
+roles (`roles.organization_id` set). System roles are read-only and can be cloned.
 
 Effective permissions at a store = permissions of (organization roles ∪ company roles for the
 store's company ∪ store roles), restricted to modules enabled for the organization. Every check is
 one SQL query (see `AuthorizationRepository`). Nothing is cached.
+
+### Granting rules (Phase 2, `RoleGrantPolicy`)
+
+All role, invitation and member changes go through one component:
+
+| Rule | Enforcement |
+|---|---|
+| **Scope rule** | `permissions.scope_level` is the narrowest role level a permission can be granted at. ORGANIZATION-level permissions (organization, users, roles, subscription) are only allowed in organization roles; COMPANY-level ones (companies, audit) in organization or company roles; STORE-level ones in any role. |
+| **No escalation** | Creating or editing a role, inviting with a role, assigning or revoking a role: the actor must currently hold every affected permission at the target scope (fresh DB query). Only holders of the OWNER role may grant or revoke OWNER. |
+| **Protected members** | Nobody changes their own membership or roles. The organization owner (`organization_members.is_owner`) cannot be suspended, removed or re-roled by others. A member whose organization-role permissions exceed the actor's cannot be managed by that actor. |
+| **Role ownership** | A role is usable only in its own organization (or is a system role). Role ids of other organizations behave as unknown (404). |
+
+Role edits, deactivation, membership suspension and role revocation take effect on the affected
+user's next request, because every check reads the current tables. When a user is left without any
+active membership (and is not a platform administrator), their sessions are revoked as well.
+
+### Invitations
+
+* `POST /invitations` (USER_MANAGE) stores a SHA-256 hash of a 256-bit random token, single use,
+  valid for `security.invitation_ttl_hours` (default 72, organization-overridable). One pending
+  invitation per organization and email. Pending invitations count against the plan's user limit
+  (tenant row locked during the check).
+* The token is sent with the `INVITATION` email template. Without a mail transport the
+  `LoggingNotificationSender` writes it to the server log (development).
+* `POST /invitations/preview` and `POST /invitations/accept` are public; the token is the
+  credential and is sent in the request body, not the URL path. Unknown, used, cancelled and
+  expired tokens all return the same `INVALID_INVITATION` error.
+* New email: the account is created with the chosen password (password policy applies).
+  Existing account: the person confirms with their current password, and the organization is
+  added to that account. A suspended membership cannot be re-activated through an invitation.
+* Acceptance creates the membership and the role in one transaction, then starts a session.
+
+### Self-service
+
+`PUT /me/profile` (name, mobile) and `POST /me/change-password` (requires the current password,
+applies the policy, ends the user's other sessions and keeps the current one; recorded as
+`PASSWORD_CHANGED` in `login_audit_logs`).
 
 ## Explicit exclusions (initial release, by requirement)
 

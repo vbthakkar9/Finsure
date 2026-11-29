@@ -1,5 +1,6 @@
 import { Avatar, Box, Divider, IconButton, ListItemIcon, Menu, MenuItem, Typography } from '@mui/material';
 import LogoutIcon from '@mui/icons-material/Logout';
+import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
@@ -29,6 +30,10 @@ export function UserMenu() {
           <Typography variant="caption" color="text.secondary">{user.email}</Typography>
         </Box>
         <Divider />
+        <MenuItem onClick={() => { setAnchor(null); navigate('/profile'); }}>
+          <ListItemIcon><PersonOutlineIcon fontSize="small" /></ListItemIcon>
+          My profile
+        </MenuItem>
         <MenuItem
           onClick={async () => {
             setAnchor(null);

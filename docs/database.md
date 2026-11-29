@@ -17,6 +17,8 @@ Migrations live in `backend/src/main/resources/db/migration` and are applied by 
 | V5 | `audit_logs` (append-only trigger), `attachments`, `notification_templates`, `notifications`, `import_jobs`, `export_jobs` |
 | V6 | `spring_session`, `spring_session_attributes` |
 | V7 | reference data: modules, features, permissions, system roles and grants, trial plan, configuration definitions, notification templates |
+| V8 | `organization_invitations` (Phase 2) |
+| V9 | `permissions.scope_level` (grantable role level) and its values, removal of organization-only `USER_VIEW` from company/store system roles, `security.invitation_ttl_hours`, `INVITATION` template, `PASSWORD_CHANGED` login event |
 
 ## ER diagram: platform, hierarchy and security
 
@@ -34,6 +36,8 @@ erDiagram
     users ||--o{ organizations : "owner_user_id"
     organizations ||--o{ organization_members : ""
     users ||--o{ organization_members : ""
+    organizations ||--o{ organization_invitations : "invites"
+    roles ||--o{ organization_invitations : "initial role"
     organizations ||--o{ organization_modules : enables
     organizations ||--|| organization_settings : profile
     organizations ||--o{ companies : ""
@@ -117,6 +121,27 @@ erDiagram
         uuid organization_id "NULL = system"
         varchar code
         varchar scope_level "ORGANIZATION|COMPANY|STORE"
+        varchar status "ACTIVE|INACTIVE"
+    }
+    permissions {
+        uuid id PK
+        varchar code UK
+        varchar module_code FK
+        varchar scope_level "narrowest grantable role level"
+    }
+    organization_invitations {
+        uuid id PK
+        uuid tenant_id
+        uuid organization_id FK "with tenant_id"
+        varchar email "one PENDING per org"
+        varchar token_hash UK "SHA-256"
+        uuid role_id FK
+        varchar scope_type "ORGANIZATION|COMPANY|STORE"
+        uuid scope_id "NULL for ORGANIZATION"
+        varchar status "PENDING|ACCEPTED|CANCELLED|EXPIRED"
+        timestamptz expires_at
+        uuid invited_by FK
+        uuid accepted_user_id FK
     }
     configuration_values {
         uuid id PK

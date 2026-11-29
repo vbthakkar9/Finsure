@@ -291,3 +291,115 @@ export interface NotificationList {
   items: NotificationItem[];
   unreadCount: number;
 }
+
+// ---------------------------------------------------------------- Phase 2: users, roles, invitations
+
+export type ScopeType = 'ORGANIZATION' | 'COMPANY' | 'STORE';
+
+export interface PageResult<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface RoleBadge {
+  scopeType: ScopeType;
+  scopeName: string;
+  roleName: string;
+}
+
+export interface Member {
+  userId: string;
+  email: string;
+  fullName: string | null;
+  mobile: string | null;
+  status: 'ACTIVE' | 'SUSPENDED' | 'REMOVED' | 'INVITED';
+  owner: boolean;
+  joinedAt: string | null;
+  lastLoginAt: string | null;
+  roles: RoleBadge[];
+}
+
+export interface RoleAssignment {
+  id: string;
+  scopeType: ScopeType;
+  scopeId: string | null;
+  companyId: string | null;
+  storeId: string | null;
+  scopeName: string;
+  roleId: string;
+  roleCode: string;
+  roleName: string;
+  roleSystem: boolean;
+  roleStatus: string;
+}
+
+export interface MemberDetail {
+  member: Member;
+  assignments: RoleAssignment[];
+  /** The current user may change this member (UI hint; the API re-checks). */
+  manageable: boolean;
+}
+
+export interface Permission {
+  code: string;
+  name: string;
+  description: string | null;
+  moduleCode: string;
+  category: string;
+  /** Narrowest role level the permission can be granted at. */
+  scopeLevel: ScopeType;
+}
+
+export interface Role {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  scopeLevel: ScopeType;
+  system: boolean;
+  status: 'ACTIVE' | 'INACTIVE';
+  permissions: string[];
+  assignedMembers: number;
+  version: number;
+}
+
+export interface Invitation {
+  id: string;
+  email: string;
+  fullName: string | null;
+  roleId: string;
+  roleName: string;
+  scopeType: ScopeType;
+  scopeId: string | null;
+  scopeName: string;
+  status: 'PENDING' | 'ACCEPTED' | 'CANCELLED' | 'EXPIRED';
+  expiresAt: string;
+  invitedByName: string;
+  createdAt: string;
+  acceptedAt: string | null;
+}
+
+export interface InvitationPreview {
+  email: string;
+  fullName: string | null;
+  organizationName: string;
+  inviterName: string;
+  roleName: string;
+  scopeType: ScopeType;
+  scopeName: string;
+  existingAccount: boolean;
+  expiresAt: string;
+}
+
+export interface SessionInfo {
+  handle: string;
+  createdAt: string;
+  lastAccessedAt: string;
+  expiresAt: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  current: boolean;
+}

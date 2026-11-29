@@ -99,10 +99,12 @@ Rules:
 | `security.session` | session creation, concurrent-session limits, listing and revocation |
 | `security.principal` | `FinsurePrincipal`, `FinsureAuthentication`, `SecurityUtils` |
 | `security.authentication` | login/logout/me/session, forgot/reset password, password policy, login audit |
-| `authorization` | `CommonAuthorizationService`, `BusinessContextResolver`, `AuthorizationRepository` (SQL) |
+| `authorization` | `CommonAuthorizationService`, `BusinessContextResolver`, `AuthorizationRepository` (SQL), `RoleGrantPolicy` (scope rule, escalation and member-protection guards) |
+| `member` | organization members: list, detail, suspend/reactivate/remove, role assignments (Phase 2) |
+| `invitation` | invitations by email with an initial role; public preview/accept (Phase 2) |
 | `tenant`, `subscription` | SaaS tenants, plans, limits, module entitlements |
 | `organization`, `company`, `store`, `branch`, `warehouse` | business hierarchy |
-| `role`, `user` | role assignments, current-user context tree/permissions, platform admin bootstrap |
+| `role`, `user` | custom roles and permission catalogue, role assignments, current-user context tree/permissions, profile self-service, platform admin bootstrap |
 | `configuration` | definitions, scoped values, inheritance resolver, validation, number sequences |
 | `onboarding` | owner registration and multi-store onboarding |
 | `dashboard` | owner dashboard |
