@@ -47,6 +47,7 @@ public class OrganizationService {
     private final AuditService auditService;
     private final JdbcTemplate jdbc;
     private final ModuleService moduleService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     /**
      * Creates the tenant's organization with its owner membership, OWNER role and module
@@ -72,6 +73,8 @@ public class OrganizationService {
             moduleRepository.save(m);
         }
         moduleRepository.flush();
+
+        eventPublisher.publishEvent(new OrganizationCreatedEvent(tenantId, org.getId()));
 
         roleAssignmentService.addOrganizationMember(tenantId, org.getId(), ownerUserId, true, ownerUserId);
         roleAssignmentService.assignOrganizationRole(tenantId, org.getId(), ownerUserId, "OWNER", ownerUserId);

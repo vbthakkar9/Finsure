@@ -40,6 +40,18 @@ import type {
   RoleAssignment,
   ScopeType,
   SessionInfo,
+  Unit,
+  TaxCategory,
+  ProductCategory,
+  Manufacturer,
+  Product,
+  ProductListItem,
+  SimilarProduct,
+  Barcode,
+  StoreProductSetting,
+  ProductHistoryEntry,
+  Customer,
+  Supplier,
 } from '@/types/api';
 
 export const authApi = {
@@ -277,4 +289,91 @@ export const platformApi = {
     api.get<PageResult<AuditRow>>('/platform/audit', { params: query }),
   logins: (query: { email?: string; eventType?: string; from?: string; to?: string; page?: number; size?: number }) =>
     api.get<PageResult<LoginRow>>('/platform/logins', { params: query }),
+};
+
+// ------------------------------------------------------------ pharmacy master data
+
+export interface UnitInput { code: string; name: string; status?: string; version?: number }
+export interface TaxCategoryInput { code: string; name: string; taxType: string; gstRate: number; cessRate?: number; status?: string; version?: number }
+export interface CategoryInput { name: string; parentId?: string | null; status?: string; version?: number }
+export interface ManufacturerInput { name: string; shortName?: string; status?: string; version?: number }
+
+export const unitApi = {
+  list: () => api.get<Unit[]>('/units'),
+  create: (input: UnitInput) => api.post<Unit>('/units', input),
+  update: (id: string, input: UnitInput) => api.put<Unit>(`/units/${id}`, input),
+};
+
+export const taxCategoryApi = {
+  list: () => api.get<TaxCategory[]>('/tax-categories'),
+  create: (input: TaxCategoryInput) => api.post<TaxCategory>('/tax-categories', input),
+  update: (id: string, input: TaxCategoryInput) => api.put<TaxCategory>(`/tax-categories/${id}`, input),
+};
+
+export const productCategoryApi = {
+  list: () => api.get<ProductCategory[]>('/product-categories'),
+  create: (input: CategoryInput) => api.post<ProductCategory>('/product-categories', input),
+  update: (id: string, input: CategoryInput) => api.put<ProductCategory>(`/product-categories/${id}`, input),
+};
+
+export interface ListQuery { q?: string; status?: string; page?: number; size?: number }
+
+export const manufacturerApi = {
+  list: (query: ListQuery) => api.get<PageResult<Manufacturer>>('/manufacturers', { params: query }),
+  create: (input: ManufacturerInput) => api.post<Manufacturer>('/manufacturers', input),
+  update: (id: string, input: ManufacturerInput) => api.put<Manufacturer>(`/manufacturers/${id}`, input),
+};
+
+export interface ProductQuery extends ListQuery { categoryId?: string; manufacturerId?: string; schedule?: string }
+
+export interface ProductInput {
+  code?: string; name: string; genericName?: string; composition?: string; manufacturerId?: string; categoryId?: string;
+  productType: string; dosageForm?: string; strength?: string; packUnitId: string; baseUnitId: string; unitsPerPack: number;
+  allowLooseSale: boolean; hsnCode: string; taxCategoryId: string; mrp: number; purchasePrice?: number; sellingPrice: number;
+  ptr?: number; pts?: number; schedule: string; prescriptionRequired: boolean; status?: string; barcode?: string; version?: number;
+}
+
+export interface StoreSettingInput {
+  sellingPrice: number | null; minStock: number | null; reorderLevel: number | null; reorderQuantity: number | null;
+  active: boolean; shelfLocation?: string; version: number | null;
+}
+
+export const productApi = {
+  list: (query: ProductQuery) => api.get<PageResult<ProductListItem>>('/products', { params: query }),
+  get: (id: string) => api.get<Product>(`/products/${id}`),
+  create: (input: ProductInput) => api.post<Product>('/products', input),
+  update: (id: string, input: ProductInput) => api.put<Product>(`/products/${id}`, input),
+  similar: (name: string, excludeId?: string) => api.get<SimilarProduct[]>('/products/similar', { params: { name, excludeId } }),
+  lookup: (barcode: string) => api.get<Product>('/products/lookup', { params: { barcode } }),
+  history: (id: string, page = 0, size = 25) =>
+    api.get<PageResult<ProductHistoryEntry>>(`/products/${id}/history`, { params: { page, size } }),
+  addBarcode: (id: string, barcode: string) => api.post<Barcode[]>(`/products/${id}/barcodes`, { barcode }),
+  generateBarcode: (id: string) => api.post<Barcode[]>(`/products/${id}/barcodes/generate`, {}),
+  makePrimaryBarcode: (id: string, barcodeId: string) =>
+    api.post<Barcode[]>(`/products/${id}/barcodes/${barcodeId}/make-primary`, {}),
+  removeBarcode: (id: string, barcodeId: string) => api.delete<Barcode[]>(`/products/${id}/barcodes/${barcodeId}`),
+  storeSettings: (id: string) => api.get<StoreProductSetting[]>(`/products/${id}/store-settings`),
+  saveStoreSetting: (id: string, storeId: string, input: StoreSettingInput) =>
+    api.put<StoreProductSetting>(`/products/${id}/store-settings/${storeId}`, input),
+  resetStoreSetting: (id: string, storeId: string) =>
+    api.delete<StoreProductSetting>(`/products/${id}/store-settings/${storeId}`),
+};
+
+export interface PartyQuery extends ListQuery { type?: string }
+
+export type CustomerInput = Partial<Omit<Customer, 'id' | 'createdAt'>> & { name: string };
+export type SupplierInput = Partial<Omit<Supplier, 'id' | 'createdAt'>> & { name: string };
+
+export const customerApi = {
+  list: (query: PartyQuery) => api.get<PageResult<Customer>>('/customers', { params: query }),
+  get: (id: string) => api.get<Customer>(`/customers/${id}`),
+  create: (input: CustomerInput) => api.post<Customer>('/customers', input),
+  update: (id: string, input: CustomerInput) => api.put<Customer>(`/customers/${id}`, input),
+};
+
+export const supplierApi = {
+  list: (query: PartyQuery) => api.get<PageResult<Supplier>>('/suppliers', { params: query }),
+  get: (id: string) => api.get<Supplier>(`/suppliers/${id}`),
+  create: (input: SupplierInput) => api.post<Supplier>('/suppliers', input),
+  update: (id: string, input: SupplierInput) => api.put<Supplier>(`/suppliers/${id}`, input),
 };

@@ -25,6 +25,12 @@ import { PlatformUsersPage } from '@/pages/platform/PlatformUsersPage';
 import { PlatformUserDetailPage } from '@/pages/platform/PlatformUserDetailPage';
 import { PlatformAuditPage } from '@/pages/platform/PlatformAuditPage';
 import { SetPasswordPage } from '@/pages/auth/SetPasswordPage';
+import { ProductsPage } from '@/pages/products/ProductsPage';
+import { ProductFormPage } from '@/pages/products/ProductFormPage';
+import { ProductDetailPage } from '@/pages/products/ProductDetailPage';
+import { ProductSetupPage } from '@/pages/products/ProductSetupPage';
+import { CustomersPage } from '@/pages/customers/CustomersPage';
+import { SuppliersPage } from '@/pages/suppliers/SuppliersPage';
 
 export function AppRoutes() {
   return (
@@ -44,6 +50,13 @@ export function AppRoutes() {
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="onboarding" element={<OnboardingPage />} />
+          <Route path="products" element={<ProductsPage />} />
+          <Route path="products/new" element={<ProductFormPage />} />
+          <Route path="products/setup" element={<ProductSetupPage />} />
+          <Route path="products/:productId" element={<ProductDetailPage />} />
+          <Route path="products/:productId/edit" element={<ProductFormPage />} />
+          <Route path="customers" element={<CustomersPage />} />
+          <Route path="suppliers" element={<SuppliersPage />} />
           <Route path="stores" element={<StoresPage />} />
           <Route path="stores/:storeId" element={<StoreDetailPage />} />
           <Route path="organization" element={<OrganizationPage />} />

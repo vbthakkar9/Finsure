@@ -66,5 +66,6 @@ Override the connection with `FINSURE_TEST_DB_URL`, `FINSURE_TEST_DB_USERNAME` a
 * [Phase 2 plan](docs/phase-2-plan.md) and [Phase 2 report](docs/phase-2-report.md): users, invitations, roles, permissions, store assignments (super admin deferred)
 * [Phase 3 plan](docs/phase-3-plan.md) and [Phase 3 report](docs/phase-3-report.md): configuration administration, inheritance chain and history, module enablement
 * [Platform administration plan](docs/phase-saas-admin-plan.md) and [report](docs/phase-saas-admin-report.md): super admin console, tenants created by administrators, subscriptions, payments, read-only mode
+* [Phase 4 report](docs/phase-4-report.md): pharmacy master data (products, barcodes, store prices, GST categories, customers, suppliers)
 * [Simplification report](docs/simplification-report.md): companies, branches, warehouses, hospital, custom roles and feature switches removed; one organization per tenant (current state)
 * Deployment: [Linux](deploy/linux/INSTALL.md) · [Windows](deploy/windows/INSTALL.md)

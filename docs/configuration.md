@@ -99,7 +99,8 @@ Values are read from the database each time (no cache), so changes apply immedia
 | Purchase | `purchase.approval_required`, `purchase.free_quantity_enabled`, `purchase.return_window_days`, `purchase.default_credit_days` |
 | GST | `gst.tax_calculation`, `gst.cess_enabled` |
 | Security | `security.password_min_length`, `security.password_require_mixed`, `security.session_timeout_minutes`, `security.max_concurrent_sessions`, `security.password_reset_token_minutes`, `audit.configuration_changes_enabled` |
-| Later additions | `security.invitation_ttl_hours` (V9), `security.account_setup_ttl_hours` and `subscription.reminder_days` (V11, platform only) |
+| Other | `security.invitation_ttl_hours`, `security.account_setup_ttl_hours`, `subscription.reminder_days` (platform only) |
+| Master data (V8) | `product.code_prefix` (PRD), `customer.code_prefix` (CUS), `supplier.code_prefix` (SUP), `gst.hsn_min_digits` (4, 6 or 8); platform or organization level |
 
 SaaS limits (maximum stores, users and storage, enabled modules) come from the
 subscription plan (`subscription_plans`, `subscription_plan_modules`), with per-tenant overrides
@@ -109,5 +110,6 @@ on `tenant_subscriptions`.
 
 `number_sequences` + `NumberSequenceService.next(...)` provide gap-free numbering per
 (tenant, key, scope, period) under a row lock, inside the caller's transaction. Store codes use
-it today. Invoice numbering (Phase 7) will combine it with `billing.invoice_prefix`,
+it today, as do product, customer and supplier codes (prefix from the `*.code_prefix` keys) and
+in-store EAN-13 barcodes (key `BARCODE`). Invoice numbering (Phase 7) will combine it with `billing.invoice_prefix`,
 `billing.invoice_sequence_scope` and the financial year.

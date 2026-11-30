@@ -101,8 +101,16 @@ Built-in roles:
 | `OWNER` | organization | everything; the only role that can grant or revoke OWNER |
 | `ORG_ADMIN` (Administrator) | organization | everything except granting OWNER or managing owners |
 | `ACCOUNTANT` | organization | read access to the organization and all stores (view permissions) |
-| `STORE_MANAGER` | store | view and manage the store and its settings, dashboard |
-| `BILLING_OPERATOR` | store | view the store, dashboard |
+| `STORE_MANAGER` | store | view and manage the store and its settings, dashboard; view products, customers and suppliers, set store prices, manage customers |
+| `BILLING_OPERATOR` | store | view the store, dashboard; view products and customers, add and edit customers |
+
+Pharmacy permissions (module PHARMACY, V8): `PRODUCT_VIEW`, `CUSTOMER_VIEW`, `SUPPLIER_VIEW`
+(store level, read-only), `PRODUCT_PRICE_MANAGE`, `CUSTOMER_MANAGE` (store level),
+`PRODUCT_MANAGE`, `SUPPLIER_MANAGE` (organization level). Owner and Administrator hold all of them;
+Accountant holds the three VIEW permissions. Turning the Pharmacy module off removes all of them;
+after the subscription ends only the VIEW permissions remain. Store prices are changed through
+`PUT /products/{id}/store-settings/{storeId}`, which requires `PRODUCT_PRICE_MANAGE` at that store.
+Master data ids from another organization are answered with 404.
 
 Custom roles were removed in the simplification. New roles are added by migration when a module
 needs them.

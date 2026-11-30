@@ -9,6 +9,9 @@ import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
 import InsightsOutlinedIcon from '@mui/icons-material/InsightsOutlined';
 import WorkspacePremiumOutlinedIcon from '@mui/icons-material/WorkspacePremiumOutlined';
 import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
+import MedicationOutlinedIcon from '@mui/icons-material/MedicationOutlined';
+import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
+import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import type { ReactNode } from 'react';
 
 export interface NavItem {
@@ -29,6 +32,9 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { path: '/', label: 'Dashboard', icon: <DashboardOutlinedIcon />, anyOf: ['DASHBOARD_VIEW'] },
   { path: '/onboarding', label: 'Onboarding', icon: <RocketLaunchOutlinedIcon />, anyOf: ['STORE_MANAGE'], orgLevelOnly: true },
+  { path: '/products', label: 'Products', icon: <MedicationOutlinedIcon />, anyOf: ['PRODUCT_VIEW'] },
+  { path: '/customers', label: 'Customers', icon: <GroupsOutlinedIcon />, anyOf: ['CUSTOMER_VIEW'] },
+  { path: '/suppliers', label: 'Suppliers', icon: <LocalShippingOutlinedIcon />, anyOf: ['SUPPLIER_VIEW'] },
   { path: '/stores', label: 'Stores', icon: <StorefrontOutlinedIcon /> },
   { path: '/organization', label: 'Organization', icon: <CorporateFareOutlinedIcon />, anyOf: ['ORG_VIEW'], orgLevelOnly: true },
   { path: '/users', label: 'Users', icon: <PeopleAltOutlinedIcon />, anyOf: ['USER_VIEW'] },
@@ -50,6 +56,12 @@ export const ROUTE_LABELS: Record<string, string> = {
   '': 'Dashboard',
   onboarding: 'Onboarding',
   stores: 'Stores',
+  products: 'Products',
+  new: 'New',
+  edit: 'Edit',
+  setup: 'Product setup',
+  customers: 'Customers',
+  suppliers: 'Suppliers',
   organization: 'Organization',
   settings: 'Settings',
   users: 'Users',

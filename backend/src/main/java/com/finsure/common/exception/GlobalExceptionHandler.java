@@ -54,7 +54,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException ex) {
-        return build(ex.getStatus(), ex.getCode(), ex.getMessage(), List.of());
+        return build(ex.getStatus(), ex.getCode(), ex.getMessage(), ex.getFieldErrors());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

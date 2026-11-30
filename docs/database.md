@@ -19,6 +19,7 @@ created with the earlier V1–V11 must be recreated.
 | V5 | `audit_logs` (append-only trigger), `attachments`, `notification_templates`, `notifications`, `import_jobs`, `export_jobs` |
 | V6 | `spring_session`, `spring_session_attributes` |
 | V7 | reference data: modules (PLATFORM, PHARMACY, ACCOUNTING), permissions, built-in roles and grants, configuration definitions, notification templates. No plan is seeded: platform administrators create plans |
+| V8 | pharmacy master data: `units`, `tax_categories`, `product_categories`, `manufacturers`, `products`, `product_barcodes`, `store_product_settings`, `customers`, `suppliers`; function `provision_pharmacy_master_data`; PHARMACY permissions and grants; master data configuration keys |
 
 ## ER diagram: platform, hierarchy and security
 
@@ -194,9 +195,80 @@ the first GSTIN sets the PAN when it is empty, and later GSTINs or PAN changes m
   never in-place edits. Stock and ledger tables will be insert-only movement tables with
   balances maintained transactionally.
 
+## ER diagram: pharmacy master data (V8)
+
+```mermaid
+erDiagram
+    organizations ||--o{ units : ""
+    organizations ||--o{ tax_categories : ""
+    organizations ||--o{ product_categories : ""
+    product_categories |o--o{ product_categories : "parent (2 levels)"
+    organizations ||--o{ manufacturers : ""
+    organizations ||--o{ products : "shared catalogue"
+    manufacturers |o--o{ products : ""
+    product_categories |o--o{ products : ""
+    units ||--o{ products : "pack / base unit"
+    tax_categories ||--o{ products : "GST"
+    products ||--o{ product_barcodes : ""
+    products ||--o{ store_product_settings : ""
+    stores ||--o{ store_product_settings : "overrides"
+    organizations ||--o{ customers : ""
+    organizations ||--o{ suppliers : ""
+    products {
+        uuid id PK
+        uuid organization_id FK
+        varchar code "UK per organization"
+        varchar name
+        varchar generic_name
+        int units_per_pack
+        varchar hsn_code "4, 6 or 8 digits"
+        numeric mrp "per pack"
+        numeric selling_price "CHECK <= mrp"
+        varchar schedule "NONE|G|H|H1|X|NARCOTIC"
+        bool prescription_required "CHECK for H/H1/X/NARCOTIC"
+    }
+    tax_categories {
+        varchar code "UK per organization"
+        varchar tax_type "TAXABLE|NIL_RATED|EXEMPT|NON_GST"
+        numeric gst_rate "CGST = SGST = rate/2, IGST = rate"
+        numeric cess_rate
+    }
+    product_barcodes {
+        varchar barcode "UK per organization"
+        varchar barcode_type "EAN13|EAN8|UPC|INTERNAL|OTHER"
+        bool is_primary "one per product"
+    }
+    store_product_settings {
+        uuid store_id FK
+        uuid product_id FK "UK (store, product)"
+        numeric selling_price "NULL = catalogue price"
+        numeric min_stock
+        numeric reorder_level
+        bool is_active
+    }
+    customers {
+        varchar code "UK per organization"
+        varchar mobile "UK per organization"
+        varchar gstin "UK per organization"
+        numeric credit_limit
+        numeric opening_balance
+    }
+    suppliers {
+        varchar code "UK per organization"
+        varchar gstin "UK per organization"
+        varchar pan "= PAN in GSTIN"
+        int credit_days
+    }
+```
+
+All master tables reference their organization by composite foreign key, and child references
+(`products` → units, tax category, manufacturer, category; barcodes and store settings →
+product) use `(id, organization_id)`, so a record can never point to another organization's
+master data. Default units and tax categories come from `provision_pharmacy_master_data`.
+
 ## Pharmacy tables (next phases)
 
-Product master, customers, suppliers, purchase, sales, batches, stock movements/balances,
-GST and accounting tables are added in their phase migrations (V8+), each with `tenant_id` and
+Purchase, sales, batches, stock movements/balances,
+GST and accounting tables are added in their phase migrations (V9+), each with `tenant_id` and
 `store_id` (or `organization_id` / `gst_registration_id` for organization-wide ledgers and GST
 returns) using the same composite-FK pattern. The store is the stock location.

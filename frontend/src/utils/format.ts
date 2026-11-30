@@ -25,3 +25,10 @@ export function humanize(code: string | null | undefined): string {
 export function limitText(used: number, limit: number | null): string {
   return limit == null ? `${used} (unlimited)` : `${used} of ${limit}`;
 }
+
+const MONEY = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 });
+
+/** 1234.5 -> "₹1,234.50"; null/undefined -> "-". */
+export function formatMoney(value: number | null | undefined): string {
+  return value == null ? '-' : MONEY.format(value);
+}

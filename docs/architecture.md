@@ -61,8 +61,9 @@ flowchart TB
         onboarding[onboarding]
         dashboard[dashboard]
     end
-    subgraph Pharmacy["pharmacy (Phase 4+)"]
-        product & sales & purchase & inventory & gst & accounting
+    subgraph Pharmacy["pharmacy"]
+        catalog & product & customer & supplier
+        later["inventory, purchase, sales, accounting (Phase 5+)"]
     end
 
     Pharmacy --> authorization & configuration & audit & store & organization
@@ -104,7 +105,7 @@ Rules:
 | `dashboard` | owner dashboard |
 | `notification` | in-app notifications, templates, outbound sender abstraction |
 | `audit` | append-only audit trail |
-| `pharmacy` | reserved module root |
+| `pharmacy` | Phase 4 master data: `catalog` (units, GST tax categories, product categories, manufacturers, provisioning of defaults), `product` (shared catalogue, barcodes, store-level overrides, history), `customer`, `supplier`; `common` holds shared helpers. All permissions carry module code PHARMACY |
 
 ## 3. Tenant and organization isolation
 
@@ -197,3 +198,16 @@ src/
   refreshes when the selector changes.
 * Navigation shows only modules that exist and that the user may use. Every action is
   re-authorized by the API.
+
+## Pharmacy master data (Phase 4)
+
+* **Shared catalogue.** Products, categories, manufacturers, units and tax categories belong to the
+  organization and are seen by every store. Stores override selling price, stock levels, shelf
+  and availability in `store_product_settings`. In a store context (`X-Store-Id`) product
+  lists and details carry that store's effective values.
+* **Provisioning.** `OrganizationService.createInternal` publishes `OrganizationCreatedEvent`
+  inside its transaction. `pharmacy.catalog.PharmacyProvisioning` listens and calls the database
+  function `provision_pharmacy_master_data`, which inserts the default units and GST categories.
+  The organization package does not depend on pharmacy.
+* **History.** Product history is read from `audit_logs` (entity types `product`,
+  `product_barcode`, `store_product`); no separate history table.

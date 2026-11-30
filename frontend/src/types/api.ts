@@ -600,3 +600,74 @@ export interface SessionInfo {
   userAgent: string | null;
   current: boolean;
 }
+
+// ------------------------------------------------------------ pharmacy master data (Phase 4)
+
+export type MasterStatus = 'ACTIVE' | 'INACTIVE';
+
+export interface Unit { id: string; code: string; name: string; status: MasterStatus; version: number }
+
+export type TaxType = 'TAXABLE' | 'NIL_RATED' | 'EXEMPT' | 'NON_GST';
+
+export interface TaxCategory {
+  id: string; code: string; name: string; taxType: TaxType; gstRate: number; cgstRate: number; sgstRate: number;
+  igstRate: number; cessRate: number; status: MasterStatus; version: number;
+}
+
+export interface ProductCategory {
+  id: string; parentId: string | null; parentName: string | null; name: string; status: MasterStatus; version: number;
+}
+
+export interface Manufacturer { id: string; name: string; shortName: string | null; status: MasterStatus; version: number }
+
+export interface Barcode { id: string; barcode: string; barcodeType: string; primary: boolean; createdAt: string }
+
+/** The selected store's view of a product. */
+export interface StoreValues {
+  storeId: string; sellingPrice: number; priceOverridden: boolean; activeInStore: boolean; sellable: boolean;
+  minStock: number | null; reorderLevel: number | null; reorderQuantity: number | null; shelfLocation: string | null;
+}
+
+export interface Product {
+  id: string; code: string; name: string; genericName: string | null; composition: string | null;
+  manufacturerId: string | null; manufacturerName: string | null; categoryId: string | null; categoryName: string | null;
+  productType: string; dosageForm: string | null; strength: string | null;
+  packUnitId: string; packUnitCode: string; baseUnitId: string; baseUnitCode: string; unitsPerPack: number;
+  allowLooseSale: boolean; hsnCode: string; taxCategoryId: string; taxCategoryName: string; gstRate: number;
+  mrp: number; purchasePrice: number | null; sellingPrice: number; ptr: number | null; pts: number | null;
+  schedule: string; prescriptionRequired: boolean; status: MasterStatus; barcodes: Barcode[];
+  store: StoreValues | null; version: number; createdAt: string; updatedAt: string;
+}
+
+export interface ProductListItem {
+  id: string; code: string; name: string; strength: string | null; genericName: string | null;
+  manufacturerName: string | null; categoryName: string | null; packUnitCode: string; unitsPerPack: number;
+  mrp: number; sellingPrice: number; price: number; priceOverridden: boolean; gstRate: number; schedule: string;
+  prescriptionRequired: boolean; primaryBarcode: string | null; status: MasterStatus; sellable: boolean;
+}
+
+export interface SimilarProduct { id: string; code: string; name: string; strength: string | null; manufacturerName: string | null; status: string }
+
+export interface StoreProductSetting {
+  storeId: string; storeCode: string; storeName: string; overridden: boolean; sellingPrice: number | null;
+  effectivePrice: number; minStock: number | null; reorderLevel: number | null; reorderQuantity: number | null;
+  active: boolean; shelfLocation: string | null; version: number | null; canManage: boolean;
+}
+
+export interface ProductHistoryEntry {
+  id: string; action: string; actorName: string | null; storeId: string | null; storeName: string | null; at: string;
+  before: Record<string, unknown> | null; after: Record<string, unknown> | null; details: Record<string, unknown> | null;
+}
+
+export type CustomerType = 'RETAIL' | 'BUSINESS' | 'INSTITUTION';
+
+interface PartyFields {
+  id: string; code: string; name: string; mobile: string | null; email: string | null; gstin: string | null;
+  drugLicenseNo: string | null; addressLine1: string | null; addressLine2: string | null; city: string | null;
+  stateCode: string | null; pincode: string | null; creditDays: number; openingBalance: number; status: MasterStatus;
+  version: number; createdAt: string;
+}
+
+export interface Customer extends PartyFields { customerType: CustomerType; creditLimit: number }
+
+export interface Supplier extends PartyFields { contactPerson: string | null; phone: string | null; pan: string | null }
