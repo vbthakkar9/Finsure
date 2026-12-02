@@ -191,9 +191,10 @@ the first GSTIN sets the PAN when it is empty, and later GSTINs or PAN changes m
 ## Immutability and history
 
 * `audit_logs` and `subscription_payments` cannot be updated or deleted (triggers).
-* Posted business documents (Phase 6+) follow the same rule: corrections are reversal records,
-  never in-place edits. Stock and ledger tables will be insert-only movement tables with
-  balances maintained transactionally.
+* `stock_movements` is insert-only (trigger `trg_stock_movements_immutable`). Batch quantities and
+  `stock_balances` change only together with a movement row, in the same transaction.
+* Posted business documents follow the same rule: corrections are new documents (adjustments or
+  reversals), never in-place edits.
 
 ## ER diagram: pharmacy master data (V8)
 
@@ -266,9 +267,104 @@ All master tables reference their organization by composite foreign key, and chi
 product) use `(id, organization_id)`, so a record can never point to another organization's
 master data. Default units and tax categories come from `provision_pharmacy_master_data`.
 
+## ER diagram: inventory (V9)
+
+```mermaid
+erDiagram
+    stores ||--o{ stock_batches : "stock location"
+    products ||--o{ stock_batches : ""
+    suppliers |o--o{ stock_batches : ""
+    stores ||--o{ stock_balances : ""
+    products ||--o{ stock_balances : "UK (store, product)"
+    stock_batches ||--o{ stock_movements : ""
+    stores ||--o{ inventory_documents : ""
+    stores |o--o{ inventory_documents : "transfer target"
+    inventory_documents ||--o{ inventory_document_lines : ""
+    stock_batches |o--o{ inventory_document_lines : ""
+    inventory_document_lines ||--o{ stock_movements : "reference_line_id"
+    stock_batches {
+        varchar batch_no "UK (store, product, upper(batch_no))"
+        date expiry_date
+        numeric mrp
+        numeric cost_price "per pack, FIFO valuation"
+        numeric quantity_received
+        numeric quantity_available "CHECK >= 0"
+    }
+    stock_balances {
+        numeric quantity "sum of the batches"
+        numeric avg_cost "moving weighted average"
+    }
+    stock_movements {
+        bigint seq "identity, ledger order"
+        varchar movement_type
+        numeric quantity "signed, not 0"
+        numeric unit_cost
+        numeric batch_balance_after
+        numeric product_balance_after
+        uuid reference_line_id "UK with reference_type and batch_id"
+    }
+    inventory_documents {
+        varchar doc_type "OPENING|ADJUSTMENT|WRITE_OFF|COUNT|TRANSFER"
+        varchar doc_no "UK (store, type, number), numbered per financial year"
+        varchar status "DRAFT|PENDING_APPROVAL|POSTED|REJECTED|CANCELLED"
+    }
+```
+
+V9 adds `uq_stores_id_org (id, organization_id)` so store references use the composite-FK
+pattern. The store is the stock location; there are no warehouse tables.
+
+## ER diagram: purchase (V10)
+
+```mermaid
+erDiagram
+    suppliers ||--o{ purchase_orders : ""
+    purchase_orders ||--o{ purchase_order_lines : ""
+    suppliers ||--o{ purchase_invoices : ""
+    purchase_orders |o--o{ purchase_invoices : "received by"
+    purchase_invoices ||--o{ purchase_invoice_lines : ""
+    purchase_order_lines |o--o{ purchase_invoice_lines : ""
+    purchase_invoice_lines |o--|| stock_batches : "batch (on posting)"
+    purchase_invoices ||--o{ purchase_returns : "debit notes"
+    purchase_returns ||--o{ purchase_return_lines : ""
+    purchase_invoice_lines ||--o{ purchase_return_lines : ""
+    suppliers ||--o{ supplier_payments : ""
+    supplier_payments ||--o{ supplier_payment_allocations : ""
+    purchase_invoices ||--o{ supplier_payment_allocations : ""
+    suppliers ||--o{ supplier_ledger_entries : "insert-only"
+    purchase_invoices {
+        varchar doc_no "UK (store, number), per financial year"
+        varchar supplier_invoice_no "UK per supplier unless cancelled/rejected"
+        varchar tax_mode "INTRA|INTER"
+        numeric net_amount "rounded to the rupee"
+        numeric paid_amount "CHECK <= net_amount"
+        numeric returned_amount
+        varchar status "DRAFT|PENDING_APPROVAL|POSTED|REJECTED|CANCELLED"
+    }
+    purchase_invoice_lines {
+        numeric quantity
+        numeric free_quantity
+        numeric rate "per pack"
+        numeric taxable_amount
+        numeric gst_rate "rate posted with"
+        numeric cost_price "taxable / (qty + free)"
+        numeric returned_quantity "CHECK <= qty + free"
+    }
+    supplier_ledger_entries {
+        bigint seq
+        varchar entry_type "INVOICE|RETURN|PAYMENT|PAYMENT_CANCELLED"
+        numeric debit
+        numeric credit "exactly one of debit/credit > 0"
+    }
+```
+
+`supplier_ledger_entries` is insert-only (trigger `trg_supplier_ledger_immutable`); the balance is the
+supplier's opening balance plus credits minus debits. Each invoice, return and payment writes one
+entry (`UNIQUE (entry_type, reference_id)`).
+
 ## Pharmacy tables (next phases)
 
-Purchase, sales, batches, stock movements/balances,
-GST and accounting tables are added in their phase migrations (V9+), each with `tenant_id` and
-`store_id` (or `organization_id` / `gst_registration_id` for organization-wide ledgers and GST
-returns) using the same composite-FK pattern. The store is the stock location.
+Sales, GST and accounting tables are added in their phase migrations (V11+), each with
+`tenant_id` and `store_id` (or `organization_id` / `gst_registration_id` for organization-wide
+ledgers and GST returns) using the same composite-FK pattern. Purchases and sales post stock
+through `StockLedgerService`; sales will use the reserved movement types SALE
+and SALE_RETURN.

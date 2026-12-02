@@ -31,6 +31,16 @@ import { ProductDetailPage } from '@/pages/products/ProductDetailPage';
 import { ProductSetupPage } from '@/pages/products/ProductSetupPage';
 import { CustomersPage } from '@/pages/customers/CustomersPage';
 import { SuppliersPage } from '@/pages/suppliers/SuppliersPage';
+import { StockPage } from '@/pages/inventory/StockPage';
+import { PurchaseInvoicesPage, PurchaseOrdersPage, PurchaseReturnsPage, SupplierPaymentsPage } from '@/pages/purchases/PurchaseListPages';
+import { PurchaseInvoiceFormPage } from '@/pages/purchases/PurchaseInvoiceFormPage';
+import { PurchaseInvoiceDetailPage } from '@/pages/purchases/PurchaseInvoiceDetailPage';
+import { PurchaseOrderDetailPage, PurchaseOrderFormPage, PurchaseReturnDetailPage, PurchaseReturnFormPage, SupplierLedgerPage } from '@/pages/purchases/PurchaseDocPages';
+import { ProductStockPage } from '@/pages/inventory/ProductStockPage';
+import { InventoryDocumentsPage } from '@/pages/inventory/InventoryDocumentsPage';
+import { InventoryDocumentFormPage } from '@/pages/inventory/InventoryDocumentFormPage';
+import { InventoryDocumentDetailPage } from '@/pages/inventory/InventoryDocumentDetailPage';
+import { ExpiryPage, LedgerPage, ReorderPage, ValuationPage } from '@/pages/inventory/InventoryReportPages';
 
 export function AppRoutes() {
   return (
@@ -57,6 +67,29 @@ export function AppRoutes() {
           <Route path="products/:productId/edit" element={<ProductFormPage />} />
           <Route path="customers" element={<CustomersPage />} />
           <Route path="suppliers" element={<SuppliersPage />} />
+          <Route path="purchases" element={<PurchaseInvoicesPage />} />
+          <Route path="purchases/invoices/new" element={<PurchaseInvoiceFormPage />} />
+          <Route path="purchases/invoices/:invoiceId" element={<PurchaseInvoiceDetailPage />} />
+          <Route path="purchases/invoices/:invoiceId/edit" element={<PurchaseInvoiceFormPage />} />
+          <Route path="purchases/orders" element={<PurchaseOrdersPage />} />
+          <Route path="purchases/orders/new" element={<PurchaseOrderFormPage />} />
+          <Route path="purchases/orders/:orderId" element={<PurchaseOrderDetailPage />} />
+          <Route path="purchases/orders/:orderId/edit" element={<PurchaseOrderFormPage />} />
+          <Route path="purchases/returns" element={<PurchaseReturnsPage />} />
+          <Route path="purchases/returns/new" element={<PurchaseReturnFormPage />} />
+          <Route path="purchases/returns/:returnId" element={<PurchaseReturnDetailPage />} />
+          <Route path="purchases/payments" element={<SupplierPaymentsPage />} />
+          <Route path="suppliers/:supplierId/ledger" element={<SupplierLedgerPage />} />
+          <Route path="inventory" element={<StockPage />} />
+          <Route path="inventory/products/:productId" element={<ProductStockPage />} />
+          <Route path="inventory/documents" element={<InventoryDocumentsPage />} />
+          <Route path="inventory/documents/new" element={<InventoryDocumentFormPage />} />
+          <Route path="inventory/documents/:docId" element={<InventoryDocumentDetailPage />} />
+          <Route path="inventory/documents/:docId/edit" element={<InventoryDocumentFormPage />} />
+          <Route path="inventory/ledger" element={<LedgerPage />} />
+          <Route path="inventory/expiry" element={<ExpiryPage />} />
+          <Route path="inventory/reorder" element={<ReorderPage />} />
+          <Route path="inventory/valuation" element={<ValuationPage />} />
           <Route path="stores" element={<StoresPage />} />
           <Route path="stores/:storeId" element={<StoreDetailPage />} />
           <Route path="organization" element={<OrganizationPage />} />

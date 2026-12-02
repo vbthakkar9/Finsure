@@ -32,9 +32,10 @@ interface ServerDataTableProps<T> {
   pageSize: number;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
-  search: string;
+  /** The search box is shown only when search and onSearchChange are given. */
+  search?: string;
   /** Called with the debounced search term. */
-  onSearchChange: (term: string) => void;
+  onSearchChange?: (term: string) => void;
   searchPlaceholder?: string;
   toolbar?: ReactNode;
   emptyMessage?: string;
@@ -58,24 +59,24 @@ export function ServerDataTable<T>({
   data, loading, error, columns, rowKey, onRowClick, page, pageSize, onPageChange, onPageSizeChange,
   search, onSearchChange, searchPlaceholder = 'Search', toolbar, emptyMessage = 'No records',
 }: ServerDataTableProps<T>) {
-  const [term, setTerm] = useState(search);
+  const [term, setTerm] = useState(search ?? '');
   const debounced = useDebouncedValue(term);
   useEffect(() => {
-    if (debounced !== search) onSearchChange(debounced);
+    if (onSearchChange && debounced !== (search ?? '')) onSearchChange(debounced);
   }, [debounced, search, onSearchChange]);
 
   const rows = data?.items ?? [];
   return (
     <Paper variant="outlined">
       <Toolbar sx={{ gap: 2, px: { xs: 2 }, py: 1.5, flexWrap: 'wrap' }}>
-        <TextField
+        {onSearchChange && <TextField
           value={term}
           onChange={(e) => setTerm(e.target.value)}
           placeholder={searchPlaceholder}
           sx={{ minWidth: 260, maxWidth: 360, flex: 1 }}
           slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }}
           inputProps={{ 'aria-label': searchPlaceholder }}
-        />
+        />}
         {toolbar}
       </Toolbar>
       {loading && <LinearProgress />}

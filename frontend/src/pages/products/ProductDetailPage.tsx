@@ -12,6 +12,7 @@ import { StatusChip } from '@/components/common/StatusChip';
 import { BarcodesPanel } from '@/features/pharmacy/BarcodesPanel';
 import { StorePricesPanel } from '@/features/pharmacy/StorePricesPanel';
 import { ProductHistoryPanel } from '@/features/pharmacy/ProductHistoryPanel';
+import { ProductStockPanel } from '@/pages/inventory/ProductStockPage';
 import { formatMoney, humanize } from '@/utils/format';
 import { SCHEDULES } from '@/validations/pharmacy';
 import type { Product } from '@/types/api';
@@ -31,6 +32,7 @@ export function ProductDetailPage() {
   if (error) return <ErrorState error={error} onRetry={refetch} />;
   if (!product) return <TableSkeleton />;
   const canManage = can('PRODUCT_MANAGE');
+  const canViewStock = can('INVENTORY_VIEW');
 
   return (
     <>
@@ -52,11 +54,13 @@ export function ProductDetailPage() {
         <Tab label={`Barcodes (${product.barcodes.length})`} />
         <Tab label="Store prices" />
         <Tab label="History" />
+        {canViewStock && <Tab label="Stock" />}
       </Tabs>
       {tab === 0 && <ProductDetails product={product} />}
       {tab === 1 && <BarcodesPanel product={product} canManage={canManage} />}
       {tab === 2 && <StorePricesPanel product={product} />}
       {tab === 3 && <ProductHistoryPanel productId={product.id} />}
+      {tab === 4 && canViewStock && <ProductStockPanel productId={product.id} />}
     </>
   );
 }

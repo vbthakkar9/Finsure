@@ -211,3 +211,48 @@ src/
   The organization package does not depend on pharmacy.
 * **History.** Product history is read from `audit_logs` (entity types `product`,
   `product_barcode`, `store_product`); no separate history table.
+
+## Inventory (Phase 5)
+
+* **One writer of stock.** `pharmacy.inventory.stock.StockLedgerService.post(StockPosting)` runs
+  in the caller's transaction (MANDATORY). It creates or matches batches, writes
+  `stock_movements` and updates batch quantities and `stock_balances`. Purchases (Phase 6) and
+  sales (Phase 7) will call it too.
+* **Locking.** Balance rows are locked first (ordered by store and product), then the existing
+  batches (ordered by id). New batches are created while their balance row is locked. The fixed
+  order keeps concurrent postings, including transfers between two stores, free of deadlocks.
+  Batch quantities can't go below zero: the service checks it, and a CHECK constraint backs it up.
+* **Documents.** `pharmacy.inventory.document.InventoryDocumentService` handles opening stock,
+  adjustments, write-offs, counts and transfers: DRAFT → (PENDING_APPROVAL →) POSTED, or
+  REJECTED / CANCELLED. The document row is locked (`FOR UPDATE`) and its status checked before
+  posting, and `uq_stock_movements_reference` backs this up, so a document posts only once.
+* **Approval.** When `inventory.adjustment_requires_approval` is on at the store, adjustments,
+  write-offs and counts wait for a holder of `INVENTORY_APPROVE`. The creator may approve only
+  when `inventory.allow_self_approval` is on.
+* **Valuation.** Each batch keeps its own cost (FIFO value = Σ batch quantity × batch cost). The
+  balance keeps a moving weighted-average cost. `inventory.valuation_method` chooses the headline
+  figure.
+* **Reads.** `pharmacy.inventory.report.InventoryQueryService` (native SQL) serves stock, batches,
+  the ledger, expiry buckets, reorder suggestions and valuation. It covers the header store, or
+  every accessible store where the user holds the permission. Costs are shown only with
+  `INVENTORY_VALUATION_VIEW`.
+
+## Purchase (Phase 6)
+
+* **Package** `com.finsure.pharmacy.purchase`: `order`, `invoice`, `returns`, `payment`, `ledger`, plus
+  `PurchaseMath` (line-level GST and rounding) and `PurchaseSupport` (permissions, tax mode, supplier
+  ledger writes). It depends on inventory (`StockLedgerService`, `InventorySupport`) and master data.
+* **One posting transaction per invoice:** batches and PURCHASE movements through `StockLedgerService`,
+  purchase order receipt, due date (bill date + supplier credit days) and the supplier ledger credit.
+  The invoice row is locked and its status checked, so it posts once; the supplier's bill number is
+  unique per supplier (partial unique index).
+* **Tax mode:** INTRA (CGST + SGST) when the store's GST state (its GST registration, else its address)
+  equals the supplier's state or the supplier has none; INTER (IGST) otherwise. Rates are stored on
+  each line when the invoice is saved.
+* **Stock cost** is the taxable value per pack including free goods (GST is input credit). Buying a
+  batch again at another rate averages the batch cost; expiry and MRP must match.
+* **Returns** lock the invoice and its lines, re-check the returnable quantity and post
+  PURCHASE_RETURN movements (stock can't go below zero). **Payments** lock the allocated invoices
+  in id order; a cancelled payment releases its allocations with a reversing ledger entry.
+* **Approval:** `purchase.approval_required` gates invoice posting; self-approval needs
+  `purchase.allow_self_approval`.

@@ -12,6 +12,8 @@ import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
 import MedicationOutlinedIcon from '@mui/icons-material/MedicationOutlined';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import type { ReactNode } from 'react';
 
 export interface NavItem {
@@ -33,6 +35,8 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/', label: 'Dashboard', icon: <DashboardOutlinedIcon />, anyOf: ['DASHBOARD_VIEW'] },
   { path: '/onboarding', label: 'Onboarding', icon: <RocketLaunchOutlinedIcon />, anyOf: ['STORE_MANAGE'], orgLevelOnly: true },
   { path: '/products', label: 'Products', icon: <MedicationOutlinedIcon />, anyOf: ['PRODUCT_VIEW'] },
+  { path: '/purchases', label: 'Purchases', icon: <ReceiptLongOutlinedIcon />, anyOf: ['PURCHASE_VIEW'] },
+  { path: '/inventory', label: 'Inventory', icon: <Inventory2OutlinedIcon />, anyOf: ['INVENTORY_VIEW'] },
   { path: '/customers', label: 'Customers', icon: <GroupsOutlinedIcon />, anyOf: ['CUSTOMER_VIEW'] },
   { path: '/suppliers', label: 'Suppliers', icon: <LocalShippingOutlinedIcon />, anyOf: ['SUPPLIER_VIEW'] },
   { path: '/stores', label: 'Stores', icon: <StorefrontOutlinedIcon /> },
@@ -61,6 +65,17 @@ export const ROUTE_LABELS: Record<string, string> = {
   edit: 'Edit',
   setup: 'Product setup',
   customers: 'Customers',
+  inventory: 'Inventory',
+  purchases: 'Purchases',
+  invoices: 'Invoices',
+  orders: 'Orders',
+  returns: 'Returns',
+  payments: 'Payments',
+  documents: 'Documents',
+  ledger: 'Stock ledger',
+  expiry: 'Expiry',
+  reorder: 'Reorder',
+  valuation: 'Valuation',
   suppliers: 'Suppliers',
   organization: 'Organization',
   settings: 'Settings',

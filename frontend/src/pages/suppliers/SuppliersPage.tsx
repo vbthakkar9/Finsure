@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import { supplierApi, type SupplierInput } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -67,6 +68,11 @@ export function SuppliersPage() {
           { key: 'city', header: 'City', render: (r) => [r.city, r.stateCode ? stateName(r.stateCode) : null].filter(Boolean).join(', ') || '-' },
           { key: 'credit', header: 'Credit days', align: 'right', render: (r) => r.creditDays },
           { key: 'status', header: 'Status', render: (r) => <StatusChip status={r.status} /> },
+          ...(can('SUPPLIER_LEDGER_VIEW') ? [{
+            key: 'ledger', header: '', render: (r: Supplier) => (
+              <Button size="small" component={RouterLink} to={`/suppliers/${r.id}/ledger`} onClick={(e) => e.stopPropagation()}>Ledger</Button>
+            ),
+          }] : []),
         ]}
       />
       {editing && <SupplierDialog supplier={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
