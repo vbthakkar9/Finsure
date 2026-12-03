@@ -32,6 +32,9 @@ import { ProductSetupPage } from '@/pages/products/ProductSetupPage';
 import { CustomersPage } from '@/pages/customers/CustomersPage';
 import { SuppliersPage } from '@/pages/suppliers/SuppliersPage';
 import { StockPage } from '@/pages/inventory/StockPage';
+import { PosPage } from '@/pages/sales/PosPage';
+import { CustomerLedgerPage, CustomerReceiptsPage, SalesInvoicesPage, SalesReturnsPage } from '@/pages/sales/SalesListPages';
+import { SalesInvoiceDetailPage, SalesInvoicePrintPage, SalesReturnFormPage } from '@/pages/sales/SalesInvoicePages';
 import { PurchaseInvoicesPage, PurchaseOrdersPage, PurchaseReturnsPage, SupplierPaymentsPage } from '@/pages/purchases/PurchaseListPages';
 import { PurchaseInvoiceFormPage } from '@/pages/purchases/PurchaseInvoiceFormPage';
 import { PurchaseInvoiceDetailPage } from '@/pages/purchases/PurchaseInvoiceDetailPage';
@@ -67,6 +70,14 @@ export function AppRoutes() {
           <Route path="products/:productId/edit" element={<ProductFormPage />} />
           <Route path="customers" element={<CustomersPage />} />
           <Route path="suppliers" element={<SuppliersPage />} />
+          <Route path="pos" element={<PosPage />} />
+          <Route path="sales" element={<SalesInvoicesPage />} />
+          <Route path="sales/invoices/:invoiceId" element={<SalesInvoiceDetailPage />} />
+          <Route path="sales/invoices/:invoiceId/print" element={<SalesInvoicePrintPage />} />
+          <Route path="sales/returns" element={<SalesReturnsPage />} />
+          <Route path="sales/returns/new" element={<SalesReturnFormPage />} />
+          <Route path="sales/receipts" element={<CustomerReceiptsPage />} />
+          <Route path="customers/:customerId/ledger" element={<CustomerLedgerPage />} />
           <Route path="purchases" element={<PurchaseInvoicesPage />} />
           <Route path="purchases/invoices/new" element={<PurchaseInvoiceFormPage />} />
           <Route path="purchases/invoices/:invoiceId" element={<PurchaseInvoiceDetailPage />} />

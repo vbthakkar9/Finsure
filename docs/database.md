@@ -361,10 +361,51 @@ erDiagram
 supplier's opening balance plus credits minus debits. Each invoice, return and payment writes one
 entry (`UNIQUE (entry_type, reference_id)`).
 
+## ER diagram: sales (V11)
+
+```mermaid
+erDiagram
+    stores ||--o{ sales_invoices : ""
+    customers |o--o{ sales_invoices : "optional (walk-in otherwise)"
+    sales_invoices ||--o{ sales_invoice_lines : ""
+    stock_batches ||--o{ sales_invoice_lines : "batch sold"
+    sales_invoices ||--o{ sales_invoice_payments : "tenders"
+    sales_invoices ||--o{ sales_returns : "credit notes"
+    sales_returns ||--o{ sales_return_lines : ""
+    sales_invoice_lines ||--o{ sales_return_lines : ""
+    customers ||--o{ customer_receipts : ""
+    customer_receipts ||--o{ customer_receipt_allocations : ""
+    sales_invoices ||--o{ customer_receipt_allocations : ""
+    customers ||--o{ customer_ledger_entries : "insert-only"
+    sales_invoices {
+        varchar invoice_no "UK (store, number); prefix/FY/number per store or GST registration"
+        uuid client_request_id "UK (store, id): idempotent posting"
+        varchar tax_mode "INTRA|INTER (B2B customer in another state)"
+        varchar pricing_mode "TAX_INCLUSIVE|TAX_EXCLUSIVE"
+        bool prescription_confirmed
+        numeric net_amount "= paid_amount + credit_amount"
+        numeric credit_amount "settled by received + credited"
+    }
+    sales_invoice_lines {
+        numeric quantity "whole packs"
+        numeric unit_price "batch selling price <= MRP"
+        numeric cost_price "batch cost at sale"
+        bool manual_batch "not the FEFO batch"
+        numeric returned_quantity "CHECK <= quantity"
+    }
+    customer_ledger_entries {
+        varchar entry_type "INVOICE|CREDIT_NOTE|RECEIPT|RECEIPT_CANCELLED"
+        numeric debit "credit sale"
+        numeric credit "credit note, receipt"
+    }
+```
+
+`customer_ledger_entries` is insert-only (trigger `trg_customer_ledger_immutable`); a customer's balance is
+their opening balance plus debits minus credits.
+
 ## Pharmacy tables (next phases)
 
-Sales, GST and accounting tables are added in their phase migrations (V11+), each with
+Accounting and GST return tables are added in their phase migrations (V12+), each with
 `tenant_id` and `store_id` (or `organization_id` / `gst_registration_id` for organization-wide
 ledgers and GST returns) using the same composite-FK pattern. Purchases and sales post stock
-through `StockLedgerService`; sales will use the reserved movement types SALE
-and SALE_RETURN.
+through `StockLedgerService` (PURCHASE, PURCHASE_RETURN, SALE, SALE_RETURN).

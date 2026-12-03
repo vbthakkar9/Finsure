@@ -256,3 +256,23 @@ src/
   in id order; a cancelled payment releases its allocations with a reversing ledger entry.
 * **Approval:** `purchase.approval_required` gates invoice posting; self-approval needs
   `purchase.allow_self_approval`.
+
+## Sales and billing (Phase 7)
+
+* **Package** `com.finsure.pharmacy.sales`: `SalesQueryService` (counter search, FEFO allocation,
+  settings, customer account), `invoice/SalesInvoiceService`, `returns/SalesReturnService`,
+  `receipt/CustomerReceiptService` and `CustomerLedgerService`, `SalesMath`, `SalesSupport`.
+* **One posting transaction per bill** (spec §16): context and permission; idempotency on
+  `clientRequestId`; products sold at the store; batch not expired; FEFO (another batch needs
+  `SALES_BATCH_OVERRIDE`); discount limit; prescription confirmation; GST; tenders equal to the bill;
+  credit limit with the customer row locked; invoice number; SALE movements through
+  `StockLedgerService`, whose balance and batch locks make overselling impossible; customer ledger
+  debit for the credit part; audit. Bills are never edited: goods come back through credit notes.
+* **GST:** prices include GST by default (`billing.pricing_mode`); the taxable value is extracted per
+  line and CGST/SGST always add up to the tax. IGST only for a customer with a GSTIN in another
+  state. Totals follow `billing.round_off_rule`.
+* **Invoice numbers:** `billing.invoice_prefix`/FY/number, gap-free per store or per GST registration
+  (`billing.invoice_sequence_scope`), padded to `billing.invoice_number_padding`.
+* **Counter UI** (`/pos`): keyboard-first; barcode scans look the product up immediately; quantities
+  are re-allocated by the server (FEFO) and kept per product so fast repeated scans add up; settings
+  come from `GET /sales/settings` (no CONFIG_VIEW needed).

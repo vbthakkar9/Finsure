@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import { customerApi, type CustomerInput } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -75,6 +76,11 @@ export function CustomersPage() {
           { key: 'city', header: 'City', render: (c) => [c.city, c.stateCode ? stateName(c.stateCode) : null].filter(Boolean).join(', ') || '-' },
           { key: 'credit', header: 'Credit limit', align: 'right', render: (c) => (c.creditLimit > 0 ? formatMoney(c.creditLimit) : '-') },
           { key: 'status', header: 'Status', render: (c) => <StatusChip status={c.status} /> },
+          ...(can('CUSTOMER_LEDGER_VIEW') ? [{
+            key: 'ledger', header: '', render: (c: Customer) => (
+              <Button size="small" component={RouterLink} to={`/customers/${c.id}/ledger`} onClick={(e) => e.stopPropagation()}>Ledger</Button>
+            ),
+          }] : []),
         ]}
       />
       {editing && <CustomerDialog customer={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
