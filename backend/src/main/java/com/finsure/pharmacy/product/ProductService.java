@@ -35,6 +35,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -176,7 +177,12 @@ public class ProductService {
 
     @Transactional
     public ProductDto create(ProductRequest request) {
-        AuthorizedContext ctx = support.context(MANAGE);
+        return createInternal(support.context(MANAGE), request);
+    }
+
+    /** Creates a product in the caller's transaction with all catalogue rules (also used by the Excel import). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public ProductDto createInternal(AuthorizedContext ctx, ProductRequest request) {
         Product product = new Product();
         product.setTenantId(ctx.tenantId());
         product.setOrganizationId(ctx.organizationId());

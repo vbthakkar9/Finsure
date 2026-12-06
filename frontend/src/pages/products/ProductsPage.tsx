@@ -2,7 +2,9 @@ import { Button, Chip, MenuItem, Stack, TextField, Tooltip, Typography } from '@
 import AddIcon from '@mui/icons-material/Add';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
+import { useCallback, useState } from 'react';
+import { ProductImportDialog } from '@/features/pharmacy/ProductImportDialog';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { manufacturerApi, productApi, productCategoryApi } from '@/api/endpoints';
 import { useBusinessContext } from '@/context/BusinessContext';
@@ -28,6 +30,7 @@ export function ProductsPage() {
   const page = Number(params.get('page') ?? 0);
   const size = Number(params.get('size') ?? 25);
   const atStore = !!ctx.selection?.storeId;
+  const [importing, setImporting] = useState(false);
 
   const update = useCallback((changes: Record<string, string | number>) => {
     setParams((prev) => {
@@ -69,6 +72,9 @@ export function ProductsPage() {
         actions={
           <Stack direction="row" spacing={1}>
             <Button startIcon={<SettingsOutlinedIcon />} onClick={() => navigate('/products/setup')}>Product setup</Button>
+            {can('PRODUCT_MANAGE') && (
+              <Button startIcon={<UploadFileIcon />} onClick={() => setImporting(true)}>Import</Button>
+            )}
             {can('PRODUCT_MANAGE') && (
               <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/products/new')}>Add product</Button>
             )}
@@ -132,6 +138,7 @@ export function ProductsPage() {
           },
         ]}
       />
+      <ProductImportDialog open={importing} onClose={() => setImporting(false)} />
     </>
   );
 }

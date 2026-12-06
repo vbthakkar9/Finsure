@@ -672,6 +672,12 @@ export interface ProductListItem {
 
 export interface SimilarProduct { id: string; code: string; name: string; strength: string | null; manufacturerName: string | null; status: string }
 
+/** Result of a product import preview (dryRun) or import; the import is all or nothing. */
+export interface ProductImportRowError { row: number; column: string | null; message: string }
+export interface ProductImportResult {
+  totalRows: number; validRows: number; createdCount: number; imported: boolean; errors: ProductImportRowError[];
+}
+
 export interface StoreProductSetting {
   storeId: string; storeCode: string; storeName: string; overridden: boolean; sellingPrice: number | null;
   effectivePrice: number; minStock: number | null; reorderLevel: number | null; reorderQuantity: number | null;

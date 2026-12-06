@@ -11,11 +11,17 @@ import com.finsure.pharmacy.product.dto.ProductDtos.ProductRequest;
 import com.finsure.pharmacy.product.dto.ProductDtos.SimilarProduct;
 import com.finsure.pharmacy.product.dto.ProductDtos.StoreSettingDto;
 import com.finsure.pharmacy.product.dto.ProductDtos.StoreSettingRequest;
+import com.finsure.pharmacy.product.importing.ProductImportDtos.ImportResult;
+import com.finsure.pharmacy.product.importing.ProductImportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,8 +31,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -44,6 +52,7 @@ public class ProductController {
     private final ProductService productService;
     private final ProductBarcodeService barcodeService;
     private final StoreProductService storeProductService;
+    private final ProductImportService importService;
 
     @Operation(summary = "Search products (q matches name, generic name, code or an exact barcode)")
     @GetMapping
@@ -68,6 +77,23 @@ public class ProductController {
     @GetMapping("/lookup")
     public ApiResponse<ProductDto> lookup(@RequestParam String barcode) {
         return ApiResponse.ok(productService.lookup(barcode));
+    }
+
+    @Operation(summary = "Import products from an Excel sheet: preview (dryRun) or create all rows, all or nothing")
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<ImportResult> importProducts(@RequestPart("file") MultipartFile file,
+                                                    @RequestParam(defaultValue = "true") boolean dryRun) {
+        return ApiResponse.ok(importService.importFile(file, dryRun));
+    }
+
+    @Operation(summary = "Excel template for the product import, with the organization's valid values")
+    @GetMapping("/import/template")
+    public ResponseEntity<byte[]> importTemplate() {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename("product-import-template.xlsx").build().toString())
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(importService.template());
     }
 
     @GetMapping("/{id}")

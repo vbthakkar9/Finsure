@@ -1,4 +1,5 @@
-import { api } from './client';
+import { api, http } from './client';
+import { errorFromBlob, fileNameFrom, saveBlob } from './reports';
 import type {
   AccountSetupPreview,
   AuditRow,
@@ -10,6 +11,7 @@ import type {
   EmailRow,
   EmailTransportStatus,
   PlatformUserDetail,
+  ProductImportResult,
   PlatformUserRow,
   SubscriptionBanner,
   SubscriptionLimits,
@@ -365,6 +367,20 @@ export const productApi = {
     api.put<StoreProductSetting>(`/products/${id}/store-settings/${storeId}`, input),
   resetStoreSetting: (id: string, storeId: string) =>
     api.delete<StoreProductSetting>(`/products/${id}/store-settings/${storeId}`),
+  /** Uploads an Excel sheet: a preview (dryRun) or the all-or-nothing import. */
+  importFile: (file: File, dryRun: boolean) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post<ProductImportResult>('/products/import', form, {
+      params: { dryRun },
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  downloadImportTemplate: async () => {
+    const res = await http.get('/products/import/template', { responseType: 'blob', validateStatus: () => true });
+    if (res.status !== 200) throw await errorFromBlob(res.status, res.data);
+    saveBlob(res.data as Blob, fileNameFrom(res.headers['content-disposition'], 'product-import-template.xlsx'));
+  },
 };
 
 export interface PartyQuery extends ListQuery { type?: string }

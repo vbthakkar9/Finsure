@@ -24,7 +24,7 @@ export function saveBlob(blob: Blob, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function errorFromBlob(status: number, data: unknown): Promise<ApiError> {
+export async function errorFromBlob(status: number, data: unknown): Promise<ApiError> {
   try {
     const text = data instanceof Blob ? await data.text() : JSON.stringify(data);
     const body = JSON.parse(text);
