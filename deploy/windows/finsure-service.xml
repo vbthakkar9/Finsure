@@ -21,6 +21,12 @@
   <env name="FINSURE_FRONTEND_BASE_URL" value="https://erp.example.com"/>
   <env name="FINSURE_LOG_FILE" value="C:\finsure\logs\finsure.log"/>
   <env name="FINSURE_STORAGE_DIR" value="C:\finsure\data\files"/>
+  <!-- Outgoing email. Set FINSURE_SMTP_PASSWORD as a machine environment variable, not here. -->
+  <env name="FINSURE_MAIL_TRANSPORT" value="smtp"/>
+  <env name="FINSURE_SMTP_HOST" value="smtp.example.com"/>
+  <env name="FINSURE_SMTP_PORT" value="587"/>
+  <env name="FINSURE_SMTP_USERNAME" value="change-me"/>
+  <env name="FINSURE_MAIL_FROM" value="no-reply@example.com"/>
 
   <startmode>Automatic</startmode>
   <delayedAutoStart>true</delayedAutoStart>

@@ -101,11 +101,12 @@ public class PlatformInsightService {
                 (rs, i) -> new ExpiringRow(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("plan_name"),
                         rs.getTimestamp("ends_at").toInstant(), calendar.daysUntil(rs.getTimestamp("ends_at").toInstant())));
 
+        Long failedEmails = jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE status = 'FAILED'", new MapSqlParameterSource(), Long.class);
         return new PlatformDashboard(num(counts.get("tenants_active")), num(counts.get("tenants_suspended")),
                 num(states.get("active")), num(states.get("ended")), num(states.get("none_state")), num(states.get("in7")),
                 num(states.get("in30")), num(counts.get("stores")), num(counts.get("users")),
                 newTenants == null ? 0 : newTenants, byMonth.getOrDefault(thisMonth.toString(), BigDecimal.ZERO), months,
-                expiring);
+                expiring, failedEmails == null ? 0 : failedEmails);
     }
 
     @Transactional(readOnly = true)

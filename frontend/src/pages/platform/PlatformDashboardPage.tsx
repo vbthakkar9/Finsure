@@ -1,4 +1,4 @@
-import { Box, Button, Card, CardContent, CardHeader, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, CardHeader, Typography } from '@mui/material';
 import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined';
 import EventBusyOutlinedIcon from '@mui/icons-material/EventBusyOutlined';
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
@@ -28,6 +28,11 @@ export function PlatformDashboardPage() {
         actions={<Button variant="contained" onClick={() => navigate('/platform/tenants')}>Manage tenants</Button>} />
       {error ? <ErrorState error={error} onRetry={refetch} /> : isPending ? <CardsSkeleton /> : (
         <Box sx={{ display: 'grid', gap: 2 }}>
+          {data.failedEmails > 0 && (
+            <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => navigate('/platform/emails?status=FAILED')}>Review</Button>}>
+              {data.failedEmails === 1 ? '1 email could not be delivered.' : `${data.failedEmails} emails could not be delivered.`}
+            </Alert>
+          )}
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' } }}>
             <StatCard label="Active tenants" value={data.tenantsActive} icon={<ApartmentOutlinedIcon />}
               hint={`${data.tenantsSuspended} suspended · ${data.newTenantsThisMonth} new this month`} />

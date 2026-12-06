@@ -439,6 +439,30 @@ export interface PlatformDashboard {
   paymentsThisMonth: number;
   paymentsByMonth: { month: string; amount: number }[];
   expiring: { tenantId: string; tenantName: string; planName: string; endsAt: string; daysLeft: number }[];
+  failedEmails: number;
+}
+
+export type EmailStatus = 'PENDING' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELLED';
+
+export interface EmailRow {
+  id: string;
+  recipient: string;
+  subject: string;
+  status: EmailStatus;
+  attempts: number;
+  lastError: string | null;
+  nextAttemptAt: string;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+export interface EmailTransportStatus {
+  transport: 'smtp' | 'log';
+  host: string | null;
+  from: string | null;
+  maxAttempts: number;
+  retentionDays: number;
+  counts: Partial<Record<EmailStatus, number>>;
 }
 
 export interface DashboardStoreRow {

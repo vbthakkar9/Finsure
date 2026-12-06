@@ -164,7 +164,7 @@ Decided with the user:
   * `features/reports/{periods.ts, BusinessOverview.tsx}`, `pages/reports/ReportPages.tsx`
   * changed: `DashboardPage`, `AppRoutes` (lazy routes), `navigation`, test setup (ResizeObserver stub)
 * **Configuration and deploy:**
-  * `finsure.storage.local-dir` (env `FINSURE_STORAGE_DIR`) added to `application.yml`, the Linux env
+  * `finsure.storage.local-dir` (env `FINSURE_STORAGE_DIR`) added to `application.properties`, the Linux env
     example, the systemd unit (write access) and the Windows service XML;
   * backup notes in `deploy/linux/INSTALL.md`;
   * `backend/data/` added to `.gitignore`.

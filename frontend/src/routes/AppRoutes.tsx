@@ -33,6 +33,7 @@ import { PlansPage } from '@/pages/platform/PlansPage';
 import { PlatformUsersPage } from '@/pages/platform/PlatformUsersPage';
 import { PlatformUserDetailPage } from '@/pages/platform/PlatformUserDetailPage';
 import { PlatformAuditPage } from '@/pages/platform/PlatformAuditPage';
+import { PlatformEmailsPage } from '@/pages/platform/PlatformEmailsPage';
 import { SetPasswordPage } from '@/pages/auth/SetPasswordPage';
 import { ProductsPage } from '@/pages/products/ProductsPage';
 import { ProductFormPage } from '@/pages/products/ProductFormPage';
@@ -130,6 +131,7 @@ export function AppRoutes() {
           <Route path="plans" element={<PlansPage />} />
           <Route path="users" element={<PlatformUsersPage />} />
           <Route path="users/:userId" element={<PlatformUserDetailPage />} />
+          <Route path="emails" element={<PlatformEmailsPage />} />
           <Route path="audit" element={<PlatformAuditPage />} />
           <Route path="settings" element={<PlatformSettingsPage />} />
           <Route path="*" element={<Navigate to="/platform" replace />} />

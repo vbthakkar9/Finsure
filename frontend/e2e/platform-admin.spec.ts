@@ -39,7 +39,7 @@ test('platform administrator creates a tenant, ends and renews its subscription'
   // The owner sets a password in a separate browser and works normally.
   const ownerContext = await browser.newContext();
   const owner = await ownerContext.newPage();
-  await owner.goto(emailedLink(ownerEmail, 'set-password'));
+  await owner.goto(await emailedLink(ownerEmail, 'set-password'));
   await expect(owner.getByText(business)).toBeVisible();
   await owner.getByLabel('Choose a password').fill('Secret123');
   await owner.getByLabel('Confirm password').fill('Secret123');

@@ -7,7 +7,7 @@ import { expect, request, type APIRequestContext, type Page } from '@playwright/
  * registration). The backend for e2e is started with FINSURE_BOOTSTRAP_PLATFORM_ADMIN_EMAIL and
  * _PASSWORD; pass the same values as E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD.
  *
- * Without a mail transport the backend writes emails to its log, so links are read from there
+ * With FINSURE_MAIL_TRANSPORT=log (the dev default) the backend writes emails to its log, so links are read from there
  * (FINSURE_LOG_FILE, default ../backend/logs/finsure.log when the JAR runs in backend/).
  */
 export const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? 'e2e-admin@finsure.local';
@@ -15,14 +15,25 @@ export const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? 'E2eAdmin123';
 const LOG_FILE = process.env.FINSURE_LOG_FILE ?? resolve(process.cwd(), '../backend/logs/finsure.log');
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
 
-/** The most recent link of the given kind emailed to the address (read from the backend log). */
-export function emailedLink(email: string, path: 'accept-invitation' | 'set-password'): string {
+/** The link of the given kind in the most recent email to the address, or null if not logged yet. */
+function linkInLog(email: string, path: 'accept-invitation' | 'set-password'): string | null {
   const log = readFileSync(LOG_FILE, 'utf8');
   const at = log.lastIndexOf(`to=${email}`);
-  if (at < 0) throw new Error(`No email for ${email} in ${LOG_FILE}`);
+  if (at < 0) return null;
   const match = new RegExp(`${path}\\?token=([A-Za-z0-9_-]+)`).exec(log.slice(at));
-  if (!match) throw new Error(`No ${path} link in the email to ${email}`);
-  return `/${path}?token=${match[1]}`;
+  return match ? `/${path}?token=${match[1]}` : null;
+}
+
+/**
+ * The most recent link of the given kind emailed to the address (read from the backend log).
+ * Emails are queued and delivered after the transaction commits, so the log is polled briefly.
+ */
+export async function emailedLink(email: string, path: 'accept-invitation' | 'set-password'): Promise<string> {
+  let link: string | null = null;
+  await expect.poll(() => (link = linkInLog(email, path)), {
+    message: `${path} email to ${email} in ${LOG_FILE}`, timeout: 15_000, intervals: [200, 500, 1000],
+  }).not.toBeNull();
+  return link!;
 }
 
 let adminSession: Promise<APIRequestContext> | null = null;
@@ -69,7 +80,7 @@ export async function createOwner(page: Page, opts: { email: string; business: s
   expect(res.status(), await res.text()).toBe(201);
   const tenantId = (await res.json()).data.id as string;
 
-  await page.goto(emailedLink(opts.email, 'set-password'));
+  await page.goto(await emailedLink(opts.email, 'set-password'));
   await page.getByLabel('Choose a password').fill('Secret123');
   await page.getByLabel('Confirm password').fill('Secret123');
   await page.getByRole('button', { name: 'Save password and sign in' }).click();

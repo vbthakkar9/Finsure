@@ -38,7 +38,7 @@ test('owner invites a store operator, who sees only that store until suspended',
   // Accept in a separate browser (no shared cookies).
   const staffContext = await browser.newContext();
   const staff = await staffContext.newPage();
-  await staff.goto(emailedLink(staffEmail, 'accept-invitation'));
+  await staff.goto(await emailedLink(staffEmail, 'accept-invitation'));
   await expect(staff.getByRole('heading', { name: `Join E2E Team Pharma ${suffix}` })).toBeVisible();
   await staff.getByLabel('Full name').fill('E2E Operator');
   await staff.getByLabel('Choose a password').fill('Secret123');

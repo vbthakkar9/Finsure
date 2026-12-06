@@ -170,6 +170,6 @@ public final class PlatformDtos {
                                     long subscriptionsEnded, long subscriptionsNone, long expiringIn7Days,
                                     long expiringIn30Days, long stores, long users,
                                     long newTenantsThisMonth, BigDecimal paymentsThisMonth, List<MonthAmount> paymentsByMonth,
-                                    List<ExpiringRow> expiring) {
+                                    List<ExpiringRow> expiring, long failedEmails) {
     }
 }

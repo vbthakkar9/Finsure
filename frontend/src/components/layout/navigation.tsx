@@ -3,6 +3,7 @@ import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined';
 import CorporateFareOutlinedIcon from '@mui/icons-material/CorporateFareOutlined';
 import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
+import MailOutlineIcon from '@mui/icons-material/MailOutline';
 import RocketLaunchOutlinedIcon from '@mui/icons-material/RocketLaunchOutlined';
 import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
 import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
@@ -58,6 +59,7 @@ export const PLATFORM_NAV_ITEMS: NavItem[] = [
   { path: '/platform/tenants', label: 'Tenants', icon: <ApartmentOutlinedIcon /> },
   { path: '/platform/plans', label: 'Plans', icon: <WorkspacePremiumOutlinedIcon /> },
   { path: '/platform/users', label: 'Users', icon: <PeopleAltOutlinedIcon /> },
+  { path: '/platform/emails', label: 'Emails', icon: <MailOutlineIcon /> },
   { path: '/platform/audit', label: 'Audit', icon: <FactCheckOutlinedIcon /> },
   { path: '/platform/settings', label: 'Platform settings', icon: <TuneOutlinedIcon /> },
 ];
@@ -97,4 +99,5 @@ export const ROUTE_LABELS: Record<string, string> = {
   tenants: 'Tenants',
   plans: 'Plans',
   audit: 'Audit',
+  emails: 'Emails',
 };

@@ -298,3 +298,18 @@ src/
   not accounting) and pending work in aggregate queries, each section only with its permission.
 * **Code splitting.** The dashboards (charts) and report screens are loaded on demand; the charts library
   is no longer part of the first page load.
+
+## Email delivery (Phase 10)
+
+* **Outbox.** `NotificationSender.sendEmail` (`OutboxNotificationSender`) inserts an `email_outbox` row
+  in the caller's transaction and nudges `EmailDispatcher` after commit. The dispatcher also polls
+  every 10 seconds, claims due rows with `FOR UPDATE SKIP LOCKED` (safe with several instances),
+  sends them outside any transaction, and records SENT or the error with backoff (1 min, 5 min,
+  30 min, 2 h, 6 h; FAILED after `finsure.mail.max-attempts`, default 6). Rows stuck in SENDING for
+  10 minutes are requeued; finished rows are deleted after `finsure.mail.retention-days` (30).
+* **Transports.** `finsure.mail.transport`: `smtp` (Spring Mail, `spring.mail.*` from
+  `FINSURE_SMTP_*`, plain text UTF-8, 10 s timeouts; startup fails without host and sender) or
+  `log` (development). The prod profile defaults to `smtp`. The mail health indicator is off so an
+  outage does not mark the application down.
+* **Console.** `/api/v1/platform/emails` (platform administrators): status and counts, list without
+  bodies, resend, cancel, and a synchronous test email; the platform dashboard shows failed emails.

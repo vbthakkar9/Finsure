@@ -72,6 +72,11 @@ sudoedit /etc/finsure/finsure.env           # set DB password, domain, cookie se
 | `FINSURE_LOG_FILE` | log file path | `logs/finsure.log` |
 | `FINSURE_BCRYPT_STRENGTH` | password hashing cost | 12 |
 | `FINSURE_BOOTSTRAP_PLATFORM_ADMIN_EMAIL` / `_PASSWORD` | create the first platform admin if none exists | empty |
+| `FINSURE_STORAGE_DIR` | stored files (report exports) | `./data/files` |
+| `FINSURE_MAIL_TRANSPORT` | `smtp` delivers email; `log` writes emails (with their links) to the log, development only | `smtp` in prod, `log` otherwise |
+| `FINSURE_SMTP_HOST` / `_PORT` / `_USERNAME` / `_PASSWORD` | SMTP server | -, 587, -, - |
+| `FINSURE_SMTP_STARTTLS` / `FINSURE_SMTP_AUTH` | require STARTTLS / SMTP authentication | `true` / `true` |
+| `FINSURE_MAIL_FROM` / `_FROM_NAME` / `_REPLY_TO` | sender address and name, optional reply-to | -, `Finsure`, - |
 
 ## 5. Run as a systemd service
 
@@ -85,6 +90,21 @@ sudo systemctl restart finsure
 journalctl -u finsure -f                 # console log
 tail -f /opt/finsure/logs/finsure.log    # rolling file log (50 MB x 30 days)
 ```
+
+## 5a. Email
+
+With the prod profile Finsure sends email by SMTP and refuses to start without `FINSURE_SMTP_HOST`
+and `FINSURE_MAIL_FROM`. Any SMTP provider works (Amazon SES, SendGrid, Zoho, Google Workspace
+relay); use port 587 with STARTTLS.
+
+* Publish SPF and DKIM records for the domain of `FINSURE_MAIL_FROM` (and DMARC), or the emails
+  will land in spam.
+* Emails are queued in the database and sent after the request completes, with retries (1 min,
+  5 min, 30 min, 2 h, 6 h; failed after 6 attempts). A mail server outage never blocks sign-ups,
+  invitations or password resets.
+* After installing, sign in as platform administrator, open **Platform console → Emails** and use
+  **Send test email**. The same screen shows failed emails and lets you send them again.
+* The log records only the recipient of each email, never its content (the links are secrets).
 
 ## 6. Nginx and HTTPS
 

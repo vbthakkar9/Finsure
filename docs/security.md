@@ -139,8 +139,7 @@ because every check reads the current tables. When a user is left without any ac
   valid for `security.invitation_ttl_hours` (default 72, organization-overridable). One pending
   invitation per organization and email. Pending invitations count against the plan's user limit
   (tenant row locked during the check).
-* The token is sent with the `INVITATION` email template. Without a mail transport the
-  `LoggingNotificationSender` writes it to the server log (development).
+* The token is sent with the `INVITATION` email template through the email outbox (see "Email" below).
 * `POST /invitations/preview` and `POST /invitations/accept` are public; the token is the
   credential and is sent in the request body, not the URL path. Unknown, used, cancelled and
   expired tokens all return the same `INVALID_INVITATION` error.
@@ -185,6 +184,17 @@ applies the policy, ends the user's other sessions and keeps the current one; re
 These can be added later in `SecurityConfig` and `AuthService` without changing the rest of the
 design. Because there is no CSRF protection, keep `SameSite=Lax` (the default) and same-origin
 deployment until CSRF protection is introduced.
+
+## Email
+
+* Every email (password setup, password reset, invitation, renewal reminder) is written to
+  `email_outbox` in the caller's transaction and delivered after commit by `EmailDispatcher`, so a
+  rolled-back operation sends nothing and a mail outage cannot break or slow a request.
+* Production (`prod` profile) uses SMTP with STARTTLS and logs only the recipient. The `log`
+  transport, which writes whole emails including their secret links to the log, is the default
+  only outside the prod profile and warns at startup.
+* Outbox rows contain the links, so they are deleted after `finsure.mail.retention-days` (30) and
+  the platform API never returns the body. Resend, cancel and test emails are audited.
 
 ## Other protections in place
 

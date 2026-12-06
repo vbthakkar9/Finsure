@@ -48,7 +48,12 @@ stored in files):
 
 ```powershell
 [Environment]::SetEnvironmentVariable("FINSURE_DB_PASSWORD", "choose-a-strong-password", "Machine")
+[Environment]::SetEnvironmentVariable("FINSURE_SMTP_PASSWORD", "smtp-password", "Machine")
 ```
+
+Email is sent by SMTP (`FINSURE_SMTP_*` and `FINSURE_MAIL_FROM` in the service XML; the service does
+not start without them). See `deploy/linux/INSTALL.md` §5a for SPF/DKIM and the test email in
+**Platform console → Emails**.
 
 Edit `C:\finsure\finsure-service.xml`: the java.exe path, the `FINSURE_*` values and the
 `<depend>` PostgreSQL service name (`Get-Service postgres*`). All variables are listed in

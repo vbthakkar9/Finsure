@@ -7,6 +7,8 @@ import type {
   PaymentInput,
   Plan,
   PlatformDashboard,
+  EmailRow,
+  EmailTransportStatus,
   PlatformUserDetail,
   PlatformUserRow,
   SubscriptionBanner,
@@ -259,6 +261,12 @@ export interface TenantQuery {
 
 export const platformApi = {
   dashboard: () => api.get<PlatformDashboard>('/platform/dashboard'),
+  emailStatus: () => api.get<EmailTransportStatus>('/platform/emails/status'),
+  emails: (query: { status?: string; q?: string; page?: number; size?: number }) =>
+    api.get<PageResult<EmailRow>>('/platform/emails', { params: query }),
+  resendEmail: (id: string) => api.post<EmailRow>(`/platform/emails/${id}/resend`),
+  cancelEmail: (id: string) => api.post<EmailRow>(`/platform/emails/${id}/cancel`),
+  testEmail: (to: string) => api.post<{ sent: boolean; error: string | null }>('/platform/emails/test', { to }),
   tenants: (query: TenantQuery) => api.get<PageResult<TenantRow>>('/platform/tenants', { params: query }),
   tenant: (id: string) => api.get<TenantDetail>(`/platform/tenants/${id}`),
   createTenant: (input: CreateTenantInput) => api.post<TenantDetail>('/platform/tenants', input),

@@ -86,6 +86,7 @@ Effort: S ≈ 1–3 days, M ≈ 1–2 weeks, L ≈ 3+ weeks.
 ## 3. Production blockers
 
 **B1. Email is never sent, and secret links are logged.**
+- **Status (2026-12-06): fixed in Phase 10** (SMTP through an email outbox with retries; see docs/phase-10-report.md).
 - `notification/LoggingNotificationSender` is the only sender. It logs whole messages at WARN, including working password-reset, invitation and account-setup links, kept for 30 days in `logs/finsure.log`.
 - Invitation emails are sent inside the database transaction (`InvitationService.create`).
 - **Fix:**

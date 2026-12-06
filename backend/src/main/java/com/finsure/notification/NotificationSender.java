@@ -1,8 +1,9 @@
 package com.finsure.notification;
 
 /**
- * Outbound message delivery (email/SMS). The default implementation only logs. Configure a
- * real transport (e.g. SMTP) in a deployment by providing another bean.
+ * Outbound email. The implementation ({@link OutboxNotificationSender}) queues the message in the
+ * caller's transaction; it is delivered after commit through the configured transport
+ * ({@code finsure.mail.transport}: SMTP, or the log in development).
  */
 public interface NotificationSender {
 
