@@ -35,6 +35,9 @@ dependencies {
     implementation 'org.flywaydb:flyway-database-postgresql'
     implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${springdocVersion}"
     implementation "org.mapstruct:mapstruct:${mapstructVersion}"
+    // Report exports: Excel (streaming) and PDF.
+    implementation "org.apache.poi:poi-ooxml:${poiVersion}"
+    implementation "com.github.librepdf:openpdf:${openpdfVersion}"
     runtimeOnly 'org.postgresql:postgresql'
 
     compileOnly 'org.projectlombok:lombok'

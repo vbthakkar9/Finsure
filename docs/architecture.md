@@ -276,3 +276,25 @@ src/
 * **Counter UI** (`/pos`): keyboard-first; barcode scans look the product up immediately; quantities
   are re-allocated by the server (FEFO) and kept per product so fast repeated scans add up; settings
   come from `GET /sales/settings` (no CONFIG_VIEW needed).
+
+## Reports and analytics (Phase 9)
+
+* **Framework (`com.finsure.reporting`, shared with future modules).** A report is a `ReportDefinition`
+  bean: parameters, columns (typed: text, date, quantity, money, percent; totalled or not) and one SQL
+  query whose aliases are the column keys. `ReportEngine` pages, counts, totals and streams that SQL;
+  `SqlFilter` adds conditions only for filters actually given.
+* **Access.** `ReportAccess` reads the user's permissions once per request for every store in the
+  selected context. A report covers the stores where the user holds its permission (or the one
+  requested); cost and margin columns appear only when the user holds `INVENTORY_VALUATION_VIEW` in all
+  of them. Exports also need `REPORT_EXPORT` (read-only, so it keeps working after the subscription ends).
+* **Exports.** Excel (Apache POI, streaming), PDF (OpenPDF, A4 landscape, at most 5,000 rows) and CSV
+  (UTF-8 with BOM, formula injection defused). Up to `reports.direct_download_max_rows` rows (default
+  5,000) the file is returned at once; larger reports become an `export_jobs` row run by a bounded
+  background pool (2 threads, queue 50) with the scope authorized at request time. Files are stored under
+  `finsure.storage.local-dir` and recorded in `attachments` with a SHA-256 checksum; only the creator can
+  download. A daily job deletes files after `reports.export_retention_days` (job becomes EXPIRED); jobs
+  interrupted by a restart are marked FAILED at startup.
+* **Dashboard.** `GET /dashboard/business` returns sales, stock, receivables/payables (document totals,
+  not accounting) and pending work in aggregate queries, each section only with its permission.
+* **Code splitting.** The dashboards (charts) and report screens are loaded on demand; the charts library
+  is no longer part of the first page load.

@@ -83,6 +83,8 @@ test('owner enters opening stock, writes off damaged packs with approval and rea
   // Stock list and ledger.
   await page.getByRole('tab', { name: 'Stock', exact: true }).click();
   await expect(page).toHaveURL(/\/inventory$/);
+  // The document page (its lines and movements) must be gone before reading the stock rows.
+  await expect(page.getByRole('table', { name: 'Lines' })).toHaveCount(0);
   const row = page.getByRole('row').filter({ hasText: 'Stockol 500' });
   await expect(row).toContainText('8 STRIP');
   await row.click();

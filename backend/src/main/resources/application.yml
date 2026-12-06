@@ -88,6 +88,9 @@ finsure:
     allowed-origins: ${FINSURE_CORS_ALLOWED_ORIGINS:}
   frontend:
     base-url: ${FINSURE_FRONTEND_BASE_URL:http://localhost:5173}
+  storage:
+    # Exported report files (and future attachments). Include this folder in backups.
+    local-dir: ${FINSURE_STORAGE_DIR:./data/files}
   bootstrap:
     platform-admin-email: ${FINSURE_BOOTSTRAP_PLATFORM_ADMIN_EMAIL:}
     platform-admin-password: ${FINSURE_BOOTSTRAP_PLATFORM_ADMIN_PASSWORD:}

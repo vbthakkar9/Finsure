@@ -20,6 +20,7 @@
   <env name="FINSURE_COOKIE_SECURE" value="true"/>
   <env name="FINSURE_FRONTEND_BASE_URL" value="https://erp.example.com"/>
   <env name="FINSURE_LOG_FILE" value="C:\finsure\logs\finsure.log"/>
+  <env name="FINSURE_STORAGE_DIR" value="C:\finsure\data\files"/>
 
   <startmode>Automatic</startmode>
   <delayedAutoStart>true</delayedAutoStart>

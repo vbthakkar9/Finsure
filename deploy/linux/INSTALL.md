@@ -47,7 +47,7 @@ cd ../frontend && npm ci && npm run build    # produces frontend/dist
 
 ```bash
 sudo useradd --system --home /opt/finsure --shell /usr/sbin/nologin finsure
-sudo mkdir -p /opt/finsure/logs /opt/finsure/bin /etc/finsure /var/www/finsure /var/backups/finsure
+sudo mkdir -p /opt/finsure/logs /opt/finsure/data/files /opt/finsure/bin /etc/finsure /var/www/finsure /var/backups/finsure
 sudo cp backend/build/libs/finsure.jar /opt/finsure/finsure.jar
 sudo cp deploy/linux/backup.sh deploy/linux/restore.sh /opt/finsure/bin/ && sudo chmod 750 /opt/finsure/bin/*.sh
 sudo cp -r frontend/dist/* /var/www/finsure/
@@ -120,6 +120,9 @@ sudo systemctl start finsure                     # Flyway applies new migrations
   15 1 * * * FINSURE_BACKUP_DIR=/var/backups/finsure /opt/finsure/bin/backup.sh >> /opt/finsure/logs/backup.log 2>&1
   ```
 * Copy backups off the server (rsync or any S3-compatible bucket).
+* Stored files live in `FINSURE_STORAGE_DIR` (default `/opt/finsure/data/files`). Today these are only
+  exported reports, which are deleted after `reports.export_retention_days` and can be exported again,
+  so backing them up is optional; include the folder once attachments are stored there.
 * Restore: `sudo systemctl stop finsure && /opt/finsure/bin/restore.sh <file.dump> finsure && sudo systemctl start finsure`.
 * Test restores regularly into a scratch database (`createdb finsure_restore_test`).
 

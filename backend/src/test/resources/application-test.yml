@@ -17,6 +17,8 @@ finsure:
     enabled: false
   frontend:
     base-url: http://localhost:5173
+  storage:
+    local-dir: build/test-files
 
 logging:
   file:

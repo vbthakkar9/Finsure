@@ -18,6 +18,7 @@ import { fromNow, humanize, limitText } from '@/utils/format';
 import { brand } from '@/app/theme';
 import { lastDay } from '@/components/layout/SubscriptionBanner';
 import type { DashboardStoreRow } from '@/types/api';
+import { BusinessOverview } from '@/features/reports/BusinessOverview';
 
 export function DashboardPage() {
   const ctx = useBusinessContext();
@@ -50,6 +51,8 @@ export function DashboardPage() {
               {' '}Next: {onboarding.data.steps.find((s) => !s.done)?.label}.
             </Alert>
           )}
+
+          <BusinessOverview />
 
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
             <StatCard label="Stores" value={data.kpis.stores} hint={`${data.kpis.activeStores} active`} icon={<StorefrontOutlinedIcon />} />

@@ -16,6 +16,7 @@ import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import PointOfSaleOutlinedIcon from '@mui/icons-material/PointOfSaleOutlined';
 import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
+import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import type { ReactNode } from 'react';
 
 export interface NavItem {
@@ -41,6 +42,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/sales', label: 'Sales', icon: <ShoppingBagOutlinedIcon />, anyOf: ['SALES_VIEW'] },
   { path: '/purchases', label: 'Purchases', icon: <ReceiptLongOutlinedIcon />, anyOf: ['PURCHASE_VIEW'] },
   { path: '/inventory', label: 'Inventory', icon: <Inventory2OutlinedIcon />, anyOf: ['INVENTORY_VIEW'] },
+  { path: '/reports', label: 'Reports', icon: <AssessmentOutlinedIcon />, anyOf: ['SALES_VIEW', 'PURCHASE_VIEW', 'INVENTORY_VIEW'] },
   { path: '/customers', label: 'Customers', icon: <GroupsOutlinedIcon />, anyOf: ['CUSTOMER_VIEW'] },
   { path: '/suppliers', label: 'Suppliers', icon: <LocalShippingOutlinedIcon />, anyOf: ['SUPPLIER_VIEW'] },
   { path: '/stores', label: 'Stores', icon: <StorefrontOutlinedIcon /> },
@@ -72,6 +74,8 @@ export const ROUTE_LABELS: Record<string, string> = {
   inventory: 'Inventory',
   purchases: 'Purchases',
   pos: 'Billing',
+  reports: 'Reports',
+  exports: 'My exports',
   sales: 'Sales',
   receipts: 'Receipts',
   print: 'Print',

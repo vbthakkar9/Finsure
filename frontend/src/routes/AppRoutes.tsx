@@ -1,10 +1,20 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { TableSkeleton } from '@/components/common/States';
+
+// Loaded on demand: the dashboard (charts) and the reports screens.
+const DashboardPage = lazy(() => import('@/pages/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const ReportsPage = lazy(() => import('@/pages/reports/ReportPages').then((m) => ({ default: m.ReportsPage })));
+const ReportRunPage = lazy(() => import('@/pages/reports/ReportPages').then((m) => ({ default: m.ReportRunPage })));
+const MyExportsPage = lazy(() => import('@/pages/reports/ReportPages').then((m) => ({ default: m.MyExportsPage })));
+const PlatformDashboardPage = lazy(() => import('@/pages/platform/PlatformDashboardPage').then((m) => ({ default: m.PlatformDashboardPage })));
+const page = (node: ReactNode) => <Suspense fallback={<TableSkeleton />}>{node}</Suspense>;
+
 import { AppLayout } from '@/layouts/AppLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { GuestRoute, ProtectedRoute } from './RouteGuards';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { ForgotPasswordPage, ResetPasswordPage } from '@/pages/auth/PasswordPages';
-import { DashboardPage } from '@/pages/dashboard/DashboardPage';
 import { StoresPage } from '@/pages/stores/StoresPage';
 import { StoreDetailPage } from '@/pages/stores/StoreDetailPage';
 import { OrganizationPage } from '@/pages/organizations/OrganizationPage';
@@ -17,7 +27,6 @@ import { UserDetailPage } from '@/pages/users/UserDetailPage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { PlatformSettingsPage } from '@/pages/platform/PlatformSettingsPage';
 import { PlatformLayout } from '@/layouts/PlatformLayout';
-import { PlatformDashboardPage } from '@/pages/platform/PlatformDashboardPage';
 import { TenantsPage } from '@/pages/platform/TenantsPage';
 import { TenantDetailPage } from '@/pages/platform/TenantDetailPage';
 import { PlansPage } from '@/pages/platform/PlansPage';
@@ -61,7 +70,7 @@ export function AppRoutes() {
       </Route>
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-          <Route index element={<DashboardPage />} />
+          <Route index element={page(<DashboardPage />)} />
           <Route path="onboarding" element={<OnboardingPage />} />
           <Route path="products" element={<ProductsPage />} />
           <Route path="products/new" element={<ProductFormPage />} />
@@ -70,6 +79,9 @@ export function AppRoutes() {
           <Route path="products/:productId/edit" element={<ProductFormPage />} />
           <Route path="customers" element={<CustomersPage />} />
           <Route path="suppliers" element={<SuppliersPage />} />
+          <Route path="reports" element={page(<ReportsPage />)} />
+          <Route path="reports/exports" element={page(<MyExportsPage />)} />
+          <Route path="reports/:code" element={page(<ReportRunPage />)} />
           <Route path="pos" element={<PosPage />} />
           <Route path="sales" element={<SalesInvoicesPage />} />
           <Route path="sales/invoices/:invoiceId" element={<SalesInvoiceDetailPage />} />
@@ -112,7 +124,7 @@ export function AppRoutes() {
           <Route path="*" element={<Navigate to="/404" replace />} />
         </Route>
         <Route path="platform" element={<PlatformLayout />}>
-          <Route index element={<PlatformDashboardPage />} />
+          <Route index element={page(<PlatformDashboardPage />)} />
           <Route path="tenants" element={<TenantsPage />} />
           <Route path="tenants/:tenantId" element={<TenantDetailPage />} />
           <Route path="plans" element={<PlansPage />} />

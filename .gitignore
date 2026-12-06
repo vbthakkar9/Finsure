@@ -21,3 +21,6 @@ Thumbs.db
 # Local secrets
 *.env
 !deploy/**/*.env.example
+
+# Exported report files and other stored files (see finsure.storage.local-dir)
+backend/data/

@@ -26,6 +26,15 @@ afterEach(() => {
   localStorage.clear();
 });
 
+// jsdom lacks ResizeObserver (used by recharts' ResponsiveContainer).
+if (!globalThis.ResizeObserver) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+}
+
 // jsdom lacks matchMedia (used by MUI's useMediaQuery).
 if (!window.matchMedia) {
   window.matchMedia = (query: string) => ({
