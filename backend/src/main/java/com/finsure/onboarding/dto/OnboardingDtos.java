@@ -25,7 +25,7 @@ public final class OnboardingDtos {
     public record Step(String key, String label, boolean done) {
     }
 
-    public record OnboardingStatus(UUID organizationId, long gstRegistrations, long stores, List<Step> steps,
+    public record OnboardingStatus(UUID organizationId, long stores, List<Step> steps,
                                    boolean complete) {
     }
 }

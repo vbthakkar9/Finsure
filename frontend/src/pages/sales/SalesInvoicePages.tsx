@@ -32,6 +32,7 @@ export function SalesInvoiceDetailPage() {
   if (error) return <ErrorState error={error} onRetry={refetch} />;
   if (!inv) return <TableSkeleton />;
   const intra = inv.taxMode === 'INTRA';
+  const gst = chargesGst(inv.gstScheme);
   const atStore = ctx.store?.id === inv.storeId;
   return (
     <>
@@ -54,7 +55,9 @@ export function SalesInvoiceDetailPage() {
               <Typography variant="body2">Customer: {inv.customerId
                 ? <RouterLink to={`/customers/${inv.customerId}/ledger`}>{inv.customerName}</RouterLink> : inv.customerName ?? 'Walk-in'}
                 {inv.customerGstin ? ` · GSTIN ${inv.customerGstin}` : ''}</Typography>
-              <Typography variant="body2">GST: {intra ? 'CGST + SGST' : `IGST (place of supply ${inv.placeOfSupply})`} · prices {inv.pricingMode === 'TAX_INCLUSIVE' ? 'include' : 'exclude'} GST</Typography>
+              {gst
+                ? <Typography variant="body2">GST: {intra ? 'CGST + SGST' : `IGST (place of supply ${inv.placeOfSupply})`} · prices {inv.pricingMode === 'TAX_INCLUSIVE' ? 'include' : 'exclude'} GST</Typography>
+                : <Typography variant="body2">{billTitle(inv.gstScheme)}: {inv.gstScheme === 'COMPOSITION' ? 'composition scheme' : 'unregistered store'}, no GST charged</Typography>}
               {inv.prescriptionConfirmed && <Typography variant="body2">Prescription seen for scheduled medicines</Typography>}
               <Typography variant="body2" color="text.secondary">Billed by {inv.createdByName ?? '-'}</Typography>
             </Grid>
@@ -70,21 +73,23 @@ export function SalesInvoiceDetailPage() {
             <TableHead><TableRow>
               <TableCell>Item</TableCell><TableCell>Batch</TableCell><TableCell>Expiry</TableCell><TableCell align="right">Qty</TableCell>
               <TableCell align="right">MRP</TableCell><TableCell align="right">Price</TableCell><TableCell align="right">Disc</TableCell>
-              <TableCell align="right">Taxable</TableCell><TableCell align="right">GST</TableCell><TableCell align="right">Amount</TableCell>
+              {gst && <><TableCell align="right">Taxable</TableCell><TableCell align="right">GST</TableCell></>}<TableCell align="right">Amount</TableCell>
               <TableCell align="right">Returned</TableCell>
             </TableRow></TableHead>
             <TableBody>
               {inv.lines.map((l) => (
                 <TableRow key={l.id}>
-                  <TableCell>{l.productName}{l.strength ? ` ${l.strength}` : ''}<Typography variant="caption" display="block" color="text.secondary">HSN {l.hsnCode} · GST {l.gstRate}%{l.manualBatch ? ' · batch chosen by hand' : ''}</Typography></TableCell>
+                  <TableCell>{l.productName}{l.strength ? ` ${l.strength}` : ''}<Typography variant="caption" display="block" color="text.secondary">HSN {l.hsnCode}{gst ? ` · GST ${l.gstRate}%` : ''}{l.manualBatch ? ' · batch chosen by hand' : ''}</Typography></TableCell>
                   <TableCell>{l.batchNo}</TableCell>
                   <TableCell>{formatDate(l.expiryDate, 'MMM YYYY')}</TableCell>
                   <TableCell align="right">{formatQty(l.quantity)} {l.packUnitCode}</TableCell>
                   <TableCell align="right">{formatMoney(l.mrp)}</TableCell>
                   <TableCell align="right">{formatMoney(l.unitPrice)}</TableCell>
                   <TableCell align="right">{l.discountPercent > 0 ? `${l.discountPercent}%` : '-'}</TableCell>
-                  <TableCell align="right">{formatMoney(l.taxableAmount)}</TableCell>
-                  <TableCell align="right">{formatMoney(l.cgstAmount + l.sgstAmount + l.igstAmount + l.cessAmount)}</TableCell>
+                  {gst && <>
+                    <TableCell align="right">{formatMoney(l.taxableAmount)}</TableCell>
+                    <TableCell align="right">{formatMoney(l.cgstAmount + l.sgstAmount + l.igstAmount + l.cessAmount)}</TableCell>
+                  </>}
                   <TableCell align="right">{formatMoney(l.lineTotal)}</TableCell>
                   <TableCell align="right">{l.returnedQuantity > 0 ? formatQty(l.returnedQuantity) : '-'}</TableCell>
                 </TableRow>
@@ -98,8 +103,10 @@ export function SalesInvoiceDetailPage() {
               <Typography key={r.id} variant="body2">Credit note {r.creditNoteNo} · {formatDateTime(r.createdAt)} · {REFUND_LABEL[r.refundMode]} · {formatMoney(r.netAmount)}{r.reason ? ` · ${r.reason}` : ''}</Typography>
             ))}
           </Stack>
-          <AmountSummary rows={[['Gross', inv.grossAmount], ['Discount', -inv.discountAmount], ['Taxable', inv.taxableAmount],
-            ['CGST', inv.cgstAmount], ['SGST', inv.sgstAmount], ['IGST', inv.igstAmount], ['Cess', inv.cessAmount], ['Round off', inv.roundOff]]}
+          <AmountSummary rows={gst
+            ? [['Gross', inv.grossAmount], ['Discount', -inv.discountAmount], ['Taxable', inv.taxableAmount],
+              ['CGST', inv.cgstAmount], ['SGST', inv.sgstAmount], ['IGST', inv.igstAmount], ['Cess', inv.cessAmount], ['Round off', inv.roundOff]]
+            : [['Gross', inv.grossAmount], ['Discount', -inv.discountAmount], ['Round off', inv.roundOff]]}
             total={inv.netAmount} totalLabel="Bill amount" />
         </Stack>
       </Stack>
@@ -245,6 +252,7 @@ export function InvoicePrint({ invoice: inv, format }: { invoice: SalesInvoice; 
   const thermal = format.startsWith('THERMAL');
   const small = format === 'THERMAL_58MM';
   const intra = inv.taxMode === 'INTRA';
+  const gst = chargesGst(inv.gstScheme);
   const cell = { padding: thermal ? '1px 2px' : '3px 6px', fontSize: small ? 10 : thermal ? 11 : 12, borderBottom: '1px dashed #999' };
   return (
     <Box className="print-area" data-testid="invoice-print" data-format={format}
@@ -255,7 +263,7 @@ export function InvoicePrint({ invoice: inv, format }: { invoice: SalesInvoice; 
         {inv.seller.gstin && <Typography fontSize={cell.fontSize}>GSTIN {inv.seller.gstin}</Typography>}
         {inv.seller.drugLicenseNo && <Typography fontSize={cell.fontSize}>DL {inv.seller.drugLicenseNo}</Typography>}
         {inv.seller.phone && <Typography fontSize={cell.fontSize}>Ph {inv.seller.phone}</Typography>}
-        <Typography fontWeight={700} fontSize={cell.fontSize} sx={{ mt: 0.5 }}>TAX INVOICE</Typography>
+        <Typography fontWeight={700} fontSize={cell.fontSize} sx={{ mt: 0.5 }}>{billTitle(inv.gstScheme).toUpperCase()}</Typography>
       </Box>
       <Typography fontSize={cell.fontSize}>Bill {inv.invoiceNo} · {formatDateTime(inv.createdAt, 'DD-MM-YYYY HH:mm')}</Typography>
       <Typography fontSize={cell.fontSize}>{inv.customerName ?? 'Walk-in customer'}{inv.customerMobile ? ` · ${inv.customerMobile}` : ''}{inv.customerGstin ? ` · GSTIN ${inv.customerGstin}` : ''}</Typography>
@@ -287,7 +295,10 @@ export function InvoicePrint({ invoice: inv, format }: { invoice: SalesInvoice; 
         <PrintRow size={cell.fontSize + 3} label="TOTAL" value={`₹${inv.netAmount.toFixed(2)}`} bold />
         {inv.payments.map((p) => <PrintRow key={p.mode} size={cell.fontSize} label={TENDER_LABEL[p.mode]} value={p.amount.toFixed(2)} />)}
       </Box>
-      <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 6 }}>
+      {inv.gstScheme === 'COMPOSITION' && (
+        <Typography fontSize={cell.fontSize} fontWeight={700} sx={{ mt: 1, textAlign: 'center' }}>{COMPOSITION_DECLARATION}</Typography>
+      )}
+      {gst && <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 6 }}>
         <thead><tr>
           <th style={{ ...cell, textAlign: 'left' }}>{thermal ? 'GST%' : 'HSN / GST%'}</th>
           <th style={{ ...cell, textAlign: 'right' }}>Taxable</th>
@@ -303,12 +314,25 @@ export function InvoicePrint({ invoice: inv, format }: { invoice: SalesInvoice; 
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>}
       <Typography fontSize={cell.fontSize} sx={{ mt: 1, textAlign: 'center' }}>
-        {inv.pricingMode === 'TAX_INCLUSIVE' ? 'Prices include GST. ' : ''}Billed by {inv.createdByName ?? '-'}. Thank you, get well soon.
+        {gst && inv.pricingMode === 'TAX_INCLUSIVE' ? 'Prices include GST. ' : ''}Billed by {inv.createdByName ?? '-'}. Thank you, get well soon.
       </Typography>
     </Box>
   );
+}
+
+/** Declaration a composition dealer must print on every bill of supply. */
+export const COMPOSITION_DECLARATION = 'Composition taxable person, not eligible to collect tax on supplies';
+
+/** Only REGULAR stores charge GST; composition and unregistered stores bill without tax. */
+export function chargesGst(scheme: string | null | undefined): boolean {
+  return !scheme || scheme === 'REGULAR';
+}
+
+/** Document title by the store's GST scheme at the time of billing. */
+export function billTitle(scheme: string | null | undefined): string {
+  return scheme === 'COMPOSITION' ? 'Bill of supply' : scheme === 'UNREGISTERED' ? 'Cash memo' : 'Tax invoice';
 }
 
 function PrintRow({ label, value, size, bold }: { label: string; value: string; size: number; bold?: boolean }) {

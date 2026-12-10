@@ -42,6 +42,8 @@ export interface SalesInvoice {
   id: string; invoiceNo: string; invoiceDate: string; createdAt: string; storeId: string; seller: Seller;
   customerId: string | null; customerCode: string | null; customerName: string | null; customerMobile: string | null;
   customerGstin: string | null; placeOfSupply: string | null; taxMode: 'INTRA' | 'INTER'; pricingMode: string;
+  /** The store's GST scheme when the bill was issued: REGULAR, COMPOSITION or UNREGISTERED. */
+  gstScheme: 'REGULAR' | 'COMPOSITION' | 'UNREGISTERED';
   prescriptionConfirmed: boolean; grossAmount: number; discountAmount: number; taxableAmount: number;
   cgstAmount: number; sgstAmount: number; igstAmount: number; cessAmount: number; roundOff: number; netAmount: number;
   paidAmount: number; creditAmount: number; receivedAmount: number; creditedAmount: number; returnedAmount: number;

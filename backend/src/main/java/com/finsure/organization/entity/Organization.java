@@ -11,7 +11,7 @@ import java.util.UUID;
 
 /**
  * The business: one per tenant. Holds the profile and the legal identity (legal name, PAN,
- * business type); its GST registrations are in {@link OrganizationGstRegistration}.
+ * business type). GSTINs belong to the stores.
  */
 @Getter
 @Setter

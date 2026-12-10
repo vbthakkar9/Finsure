@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import { z } from 'zod';
-import { organizationApi, profileSettingsApi, storeApi } from '@/api/endpoints';
+import { profileSettingsApi, storeApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { useStorePermissions } from '@/hooks/usePermissions';
@@ -15,8 +15,8 @@ import { ErrorState, TableSkeleton } from '@/components/common/States';
 import { StatusChip } from '@/components/common/StatusChip';
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
 import { FormTextField } from '@/components/forms/FormFields';
-import { StoreFormFields } from '@/features/stores/StoreFormFields';
-import { compact, storeDetailsSchema, type StoreDetailsForm } from '@/validations/schemas';
+import { StoreFormFields, storeInput } from '@/features/stores/StoreFormFields';
+import { compact, gstSchemeLabel, storeDetailsSchema, type StoreDetailsForm } from '@/validations/schemas';
 import type { Store } from '@/types/api';
 
 export function StoreDetailPage() {
@@ -30,7 +30,7 @@ export function StoreDetailPage() {
   return (
     <>
       <PageHeader title={store.name}
-        subtitle={<>{store.code}{store.gstin && <> · GSTIN {store.gstin}</>}</>}
+        subtitle={<>{store.code}{store.gstin && <> · GSTIN {store.gstin}</>} · {gstSchemeLabel(store.gstScheme)} GST scheme</>}
         actions={<StatusChip status={store.status} />} />
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Tab label="Details" />
@@ -44,7 +44,9 @@ export function StoreDetailPage() {
 
 function toForm(s: Store): StoreDetailsForm {
   return {
-    name: s.name, code: s.code, storeType: s.storeType as StoreDetailsForm['storeType'], gstRegistrationId: s.gstRegistrationId ?? '',
+    name: s.name, code: s.code, storeType: s.storeType as StoreDetailsForm['storeType'],
+    gstScheme: (s.gstScheme ?? 'REGULAR') as StoreDetailsForm['gstScheme'], gstin: s.gstin ?? '',
+    gstLegalName: s.gstLegalName ?? '',
     drugLicenseNumber: s.drugLicenseNumber ?? '', phone: s.phone ?? '', email: s.email ?? '', addressLine1: s.addressLine1 ?? '',
     addressLine2: s.addressLine2 ?? '', city: s.city ?? '', district: s.district ?? '', stateCode: s.stateCode ?? '',
     pincode: s.pincode ?? '',
@@ -57,15 +59,12 @@ function StoreEditForm({ store }: { store: Store }) {
   const { enqueueSnackbar } = useSnackbar();
   const [status, setStatus] = useState(store.status);
   const [confirm, setConfirm] = useState<StoreDetailsForm | null>(null);
-  const gst = useQuery({
-    queryKey: ['gst', store.organizationId], queryFn: () => organizationApi.gstRegistrations(store.organizationId), retry: false,
-  });
   const { control, handleSubmit, reset, formState } = useForm<StoreDetailsForm>({ resolver: zodResolver(storeDetailsSchema), defaultValues: toForm(store) });
   useEffect(() => { reset(toForm(store)); setStatus(store.status); }, [store, reset]);
 
   const mutation = useMutation({
     mutationFn: (values: StoreDetailsForm) =>
-      storeApi.update(store.id, compact({ ...values, gstRegistrationId: values.gstRegistrationId || undefined }), status, store.version),
+      storeApi.update(store.id, compact(storeInput(values)), status, store.version),
     onSuccess: (updated) => {
       queryClient.setQueryData(['store', store.id], updated);
       queryClient.invalidateQueries({ queryKey: ['stores'] });
@@ -87,7 +86,7 @@ function StoreEditForm({ store }: { store: Store }) {
         <form onSubmit={submit} noValidate>
           <Stack spacing={2} sx={{ maxWidth: 760 }}>
             {mutation.error && <Alert severity="error">{errorMessage(mutation.error)}</Alert>}
-            <StoreFormFields control={control} gstRegistrations={gst.data} />
+            <StoreFormFields control={control} allowAutomaticScheme={false} />
             <TextField select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} sx={{ maxWidth: 240 }}>
               <MenuItem value="ACTIVE">Active</MenuItem>
               <MenuItem value="INACTIVE">Inactive</MenuItem>

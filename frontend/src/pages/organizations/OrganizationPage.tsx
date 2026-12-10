@@ -1,11 +1,8 @@
-import {
-  Alert, Box, Button, Card, CardContent, CardHeader, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
+import { Alert, Box, Button, Card, CardContent, CardHeader, Stack } from '@mui/material';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useSnackbar } from 'notistack';
 import { organizationApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -13,15 +10,10 @@ import { useBusinessContext } from '@/context/BusinessContext';
 import { usePermissions } from '@/hooks/usePermissions';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, TableSkeleton } from '@/components/common/States';
-import { StatusChip } from '@/components/common/StatusChip';
-import { DataTable } from '@/components/tables/DataTable';
-import { FormSelect, FormSwitch, FormTextField, StateSelect } from '@/components/forms/FormFields';
+import { FormSelect, FormTextField, StateSelect } from '@/components/forms/FormFields';
 import { ModulesCard } from '@/features/configuration/ModulesCard';
-import {
-  BUSINESS_TYPES, compact, gstRegistrationSchema, organizationSchema, type GstRegistrationForm, type OrganizationForm,
-} from '@/validations/schemas';
-import { stateName } from '@/utils/indianStates';
-import type { GstRegistration, Organization } from '@/types/api';
+import { BUSINESS_TYPES, organizationSchema, type OrganizationForm } from '@/validations/schemas';
+import type { Organization } from '@/types/api';
 
 function toForm(o: Organization): OrganizationForm {
   return {
@@ -35,7 +27,7 @@ function toForm(o: Organization): OrganizationForm {
 
 const blank = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
 
-/** The organization is the business: profile, legal identity (PAN), GST registrations, invoice terms and modules. */
+/** The organization is the business: profile, legal identity (PAN), invoice terms and modules. GSTINs belong to stores. */
 export function OrganizationPage() {
   const ctx = useBusinessContext();
   const orgId = ctx.selection?.organizationId ?? '';
@@ -70,7 +62,7 @@ export function OrganizationPage() {
 
   return (
     <>
-      <PageHeader title="Organization" subtitle="Your business: profile, legal details, GST registrations and modules" />
+      <PageHeader title="Organization" subtitle="Your business: profile, legal details and modules. GSTINs are set on each store." />
       <Stack spacing={3}>
         <Card>
           <CardHeader title="Profile and legal details" titleTypographyProps={{ variant: 'h6' }} />
@@ -86,7 +78,7 @@ export function OrganizationPage() {
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                   <FormTextField control={control} name="pan" label="PAN" disabled={!canManage} fullWidth
                     inputProps={{ style: { textTransform: 'uppercase' } }}
-                    helperText="All GST registrations must belong to this PAN" />
+                    helperText="PAN of the organization" />
                   <FormSelect control={control} name="businessType" label="Business type" options={BUSINESS_TYPES} disabled={!canManage} fullWidth />
                 </Stack>
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
@@ -110,98 +102,8 @@ export function OrganizationPage() {
             </form>
           </CardContent>
         </Card>
-        <GstRegistrationsCard orgId={orgId} canManage={canManage} />
         <ModulesCard orgId={orgId} canManage={can('MODULE_MANAGE')} />
       </Stack>
     </>
-  );
-}
-
-/** GSTINs of the organization: one per state, all under the organization's PAN. Each store uses the GSTIN of its state. */
-export function GstRegistrationsCard({ orgId, canManage }: { orgId: string; canManage: boolean }) {
-  const queryClient = useQueryClient();
-  const { enqueueSnackbar } = useSnackbar();
-  const [open, setOpen] = useState(false);
-  const { data, isPending, error, refetch } = useQuery({
-    queryKey: ['gst', orgId], queryFn: () => organizationApi.gstRegistrations(orgId), enabled: !!orgId,
-  });
-  const makePrimary = useMutation({
-    mutationFn: (g: GstRegistration) => organizationApi.makePrimary(orgId, g.id),
-    onSuccess: (g) => {
-      queryClient.invalidateQueries({ queryKey: ['gst', orgId] });
-      enqueueSnackbar(`${g.gstin} is now the primary GSTIN`, { variant: 'success' });
-    },
-    onError: (e) => enqueueSnackbar(errorMessage(e), { variant: 'error' }),
-  });
-
-  return (
-    <Card>
-      <CardHeader title="GST registrations" titleTypographyProps={{ variant: 'h6' }}
-        subheader="One GSTIN per state. A store uses the GSTIN of its state."
-        action={canManage && <Button startIcon={<AddIcon />} onClick={() => setOpen(true)}>Add GSTIN</Button>} />
-      <CardContent>
-        {error ? <ErrorState error={error} onRetry={refetch} /> : isPending ? <TableSkeleton rows={2} /> : (
-          <DataTable<GstRegistration> rows={data ?? []} rowKey={(g) => g.id} emptyMessage="No GST registrations yet"
-            columns={[
-              { key: 'gstin', header: 'GSTIN', value: (g) => g.gstin,
-                render: (g) => <>{g.gstin}{g.primary && <Chip size="small" label="Primary" color="secondary" sx={{ ml: 1 }} />}</> },
-              { key: 'state', header: 'State', value: (g) => stateName(g.stateCode), render: (g) => stateName(g.stateCode) },
-              { key: 'type', header: 'Type', value: (g) => g.registrationType, render: (g) => (g.registrationType === 'COMPOSITION' ? 'Composition' : 'Regular') },
-              { key: 'trade', header: 'Trade name', value: (g) => g.tradeName ?? '', render: (g) => g.tradeName ?? '-' },
-              { key: 'stores', header: 'Stores', align: 'right', value: (g) => g.storesUsing, render: (g) => g.storesUsing },
-              { key: 'status', header: 'Status', value: (g) => g.status, render: (g) => <StatusChip status={g.status} /> },
-              {
-                key: 'actions', header: '', align: 'right',
-                render: (g) => canManage && !g.primary && g.status === 'ACTIVE' && (
-                  <Button size="small" disabled={makePrimary.isPending} onClick={() => makePrimary.mutate(g)}>Make primary</Button>
-                ),
-              },
-            ]} />
-        )}
-      </CardContent>
-      {open && <AddGstDialog orgId={orgId} onClose={() => setOpen(false)} />}
-    </Card>
-  );
-}
-
-function AddGstDialog({ orgId, onClose }: { orgId: string; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const { enqueueSnackbar } = useSnackbar();
-  const { control, handleSubmit } = useForm<GstRegistrationForm>({
-    resolver: zodResolver(gstRegistrationSchema), defaultValues: { gstin: '', tradeName: '', registrationType: 'REGULAR', primary: false },
-  });
-  const mutation = useMutation({
-    mutationFn: (v: GstRegistrationForm) => organizationApi.addGstRegistration(orgId, { ...compact(v), gstin: v.gstin, primary: v.primary }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['gst', orgId] });
-      queryClient.invalidateQueries({ queryKey: ['organization', orgId] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['onboarding-status'] });
-      enqueueSnackbar('GST registration added', { variant: 'success' });
-      onClose();
-    },
-  });
-  return (
-    <Dialog open onClose={mutation.isPending ? undefined : onClose} maxWidth="xs" fullWidth>
-      <form onSubmit={handleSubmit((v) => mutation.mutate(v))} noValidate>
-        <DialogTitle>Add GST registration</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={2}>
-            {mutation.error && <Alert severity="error">{errorMessage(mutation.error)}</Alert>}
-            <FormTextField control={control} name="gstin" label="GSTIN" required autoFocus
-              inputProps={{ style: { textTransform: 'uppercase' } }}
-              helperText="The state comes from the first two digits" />
-            <FormTextField control={control} name="tradeName" label="Trade name" />
-            <FormSelect control={control} name="registrationType" label="Registration type"
-              options={[{ value: 'REGULAR', label: 'Regular' }, { value: 'COMPOSITION', label: 'Composition' }]} />
-            <FormSwitch control={control} name="primary" label="Make primary registration" />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
-          <Button type="submit" variant="contained" disabled={mutation.isPending}>Add</Button>
-        </DialogActions>
-      </form>
-    </Dialog>
   );
 }

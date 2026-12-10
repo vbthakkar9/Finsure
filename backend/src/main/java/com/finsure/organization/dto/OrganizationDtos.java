@@ -7,7 +7,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.UUID;
 
 public final class OrganizationDtos {
@@ -39,20 +38,6 @@ public final class OrganizationDtos {
                                   UUID ownerUserId, long version, Instant createdAt, String email, String phone,
                                   String website, String addressLine1, String addressLine2, String city, String stateCode,
                                   String pincode, String invoiceTerms) {
-    }
-
-    public record GstRegistrationRequest(
-            @NotBlank @Size(min = 15, max = 15) String gstin,
-            @Size(max = 200) String legalName,
-            @Size(max = 200) String tradeName,
-            @Pattern(regexp = "^(REGULAR|COMPOSITION)$") String registrationType,
-            LocalDate effectiveFrom,
-            boolean primary) {
-    }
-
-    public record GstRegistrationDto(UUID id, String gstin, String stateCode, String legalName, String tradeName,
-                                     String registrationType, LocalDate effectiveFrom, LocalDate effectiveTo,
-                                     boolean primary, String status, long storesUsing) {
     }
 
     /**

@@ -19,16 +19,22 @@ public final class StoreDtos {
     public static final String PINCODE = "^$|^[1-9][0-9]{5}$";
     public static final String STORE_CODE = "^$|^[A-Za-z0-9_-]{1,30}$";
     public static final String STORE_TYPES = "^(RETAIL|WHOLESALE)$";
+    public static final String GST_SCHEMES = "^(REGULAR|COMPOSITION|UNREGISTERED)$";
 
     /**
      * Store fields shared by create (onboarding, stores API, tenant creation) and update.
-     * Without a GST registration id the organization's registration of the store's state is used.
+     * GST scheme: REGULAR and COMPOSITION need the store's GSTIN (any PAN; its first two digits
+     * set the store's state); UNREGISTERED has none. gstLegalName is printed on bills (default:
+     * the organization's legal name). When the scheme is omitted, an update keeps the scheme and
+     * GSTIN; a create is REGULAR with a GSTIN, else UNREGISTERED.
      */
     public record StoreDetails(
             @NotBlank @Size(max = 200) String name,
             @Pattern(regexp = STORE_CODE, message = "may contain letters, digits, '-' and '_' (max 30)") String code,
             @Pattern(regexp = STORE_TYPES) String storeType,
-            UUID gstRegistrationId,
+            @Size(max = 15) String gstin,
+            @Size(max = 200) String gstLegalName,
+            @Pattern(regexp = GST_SCHEMES) String gstScheme,
             @Size(max = 100) String drugLicenseNumber,
             @Size(max = 20) String phone,
             @Email @Size(max = 254) String email,
@@ -46,7 +52,7 @@ public final class StoreDtos {
             @NotNull Long version) {
     }
 
-    public record StoreDto(UUID id, UUID organizationId, UUID gstRegistrationId, String gstin, String code, String name,
+    public record StoreDto(UUID id, UUID organizationId, String gstin, String gstLegalName, String gstScheme, String code, String name,
                            String storeType, String drugLicenseNumber, String phone, String email, String addressLine1,
                            String addressLine2, String city, String district, String stateCode, String pincode,
                            String status, long version, Instant createdAt) {

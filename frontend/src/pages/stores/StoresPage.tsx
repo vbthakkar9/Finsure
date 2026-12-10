@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
-import { organizationApi, storeApi } from '@/api/endpoints';
+import { storeApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { useOrganizationPermissions } from '@/hooks/usePermissions';
@@ -14,8 +14,8 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/common/States';
 import { StatusChip } from '@/components/common/StatusChip';
 import { DataTable } from '@/components/tables/DataTable';
-import { StoreFormFields, EMPTY_STORE } from '@/features/stores/StoreFormFields';
-import { compact, storeDetailsSchema, type StoreDetailsForm } from '@/validations/schemas';
+import { StoreFormFields, EMPTY_STORE, storeInput } from '@/features/stores/StoreFormFields';
+import { compact, gstSchemeLabel, storeDetailsSchema, type StoreDetailsForm } from '@/validations/schemas';
 import { stateName } from '@/utils/indianStates';
 import type { Store } from '@/types/api';
 
@@ -52,6 +52,7 @@ export function StoresPage() {
             { key: 'city', header: 'City', value: (s) => s.city ?? '', render: (s) => s.city ?? '-' },
             { key: 'state', header: 'State', value: (s) => stateName(s.stateCode), render: (s) => stateName(s.stateCode) },
             { key: 'gstin', header: 'GSTIN', value: (s) => s.gstin ?? '', render: (s) => s.gstin ?? '-' },
+            { key: 'gstScheme', header: 'GST scheme', value: (s) => gstSchemeLabel(s.gstScheme), render: (s) => gstSchemeLabel(s.gstScheme) },
             { key: 'status', header: 'Status', value: (s) => s.status, render: (s) => <StatusChip status={s.status} /> },
           ]}
         />
@@ -65,12 +66,10 @@ function CreateStoreDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const ctx = useBusinessContext();
   const { enqueueSnackbar } = useSnackbar();
-  const orgId = ctx.selection?.organizationId ?? '';
-  const gst = useQuery({ queryKey: ['gst', orgId], queryFn: () => organizationApi.gstRegistrations(orgId), enabled: !!orgId });
   const { control, handleSubmit } = useForm<StoreDetailsForm>({ resolver: zodResolver(storeDetailsSchema), defaultValues: EMPTY_STORE });
 
   const mutation = useMutation({
-    mutationFn: (values: StoreDetailsForm) => storeApi.create(compact({ ...values, gstRegistrationId: values.gstRegistrationId || undefined })),
+    mutationFn: (values: StoreDetailsForm) => storeApi.create(compact(storeInput(values))),
     onSuccess: (store) => {
       enqueueSnackbar(`Store ${store.name} (${store.code}) created`, { variant: 'success' });
       queryClient.invalidateQueries({ queryKey: ['stores'] });
@@ -87,7 +86,7 @@ function CreateStoreDialog({ onClose }: { onClose: () => void }) {
         <DialogContent dividers>
           <Stack spacing={2}>
             {mutation.error && <Alert severity="error">{errorMessage(mutation.error)}</Alert>}
-            <StoreFormFields control={control} gstRegistrations={gst.data} />
+            <StoreFormFields control={control} />
           </Stack>
         </DialogContent>
         <DialogActions>

@@ -11,7 +11,6 @@ import com.finsure.notification.NotificationSender;
 import com.finsure.notification.NotificationService;
 import com.finsure.notification.TemplateRenderer;
 import com.finsure.organization.OrganizationService;
-import com.finsure.organization.dto.OrganizationDtos.GstRegistrationRequest;
 import com.finsure.organization.entity.Organization;
 import com.finsure.platform.dto.PlatformDtos.CreateTenantRequest;
 import com.finsure.platform.dto.PlatformDtos.OrganizationRow;
@@ -168,7 +167,7 @@ public class PlatformTenantService {
                         rs.getString("recorded_by"), rs.getTimestamp("created_at").toInstant()));
         List<OrganizationRow> orgs = jdbc.query("""
                         SELECT o.id, o.name, o.legal_name, o.pan, o.status,
-                               (SELECT count(*) FROM organization_gst_registrations g WHERE g.organization_id = o.id AND g.status = 'ACTIVE') AS gst,
+                               (SELECT count(DISTINCT s.gstin) FROM stores s WHERE s.organization_id = o.id AND s.status = 'ACTIVE') AS gst,
                                (SELECT count(*) FROM stores s WHERE s.organization_id = o.id AND s.status = 'ACTIVE') AS stores,
                                (SELECT count(*) FROM organization_members om WHERE om.organization_id = o.id
                                  AND om.status IN ('ACTIVE', 'SUSPENDED')) AS members,
@@ -218,12 +217,8 @@ public class PlatformTenantService {
         // Plan limits are at least 1, so the first store always fits.
         Organization org = organizationService.createInternal(tenant.getId(), businessName, request.legalName(),
                 owner.getId(), subscriptionService.planModules(request.planId()));
-        if (StringUtils.hasText(request.gstin())) {
-            organizationService.addGstRegistrationInternal(org,
-                    new GstRegistrationRequest(request.gstin(), null, null, null, null, true));
-        }
         String storeName = StringUtils.hasText(request.storeName()) ? request.storeName().trim() : "Main Store";
-        storeService.createInternal(tenant.getId(), org.getId(), new StoreDetails(storeName, null, "RETAIL", null,
+        storeService.createInternal(tenant.getId(), org.getId(), new StoreDetails(storeName, null, "RETAIL", StringUtils.hasText(request.gstin()) ? request.gstin() : null, null, null,
                 request.drugLicenseNumber(), request.ownerMobile(), null, null, null, request.storeCity(), null,
                 request.storeStateCode(), request.storePincode()));
 

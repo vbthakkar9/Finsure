@@ -24,7 +24,6 @@ import type {
   StoreSettings,
   EffectiveConfig,
   EffectivePermissions,
-  GstRegistration,
   Me,
   ModuleInfo,
   NotificationList,
@@ -84,22 +83,9 @@ export const organizationApi = {
   get: (id: string) => api.get<Organization>(`/organizations/${id}`),
   update: (id: string, body: OrganizationInput) => api.put<Organization>(`/organizations/${id}`, body),
   modules: (id: string) => api.get<ModuleInfo[]>(`/organizations/${id}/modules`),
-  gstRegistrations: (id: string) => api.get<GstRegistration[]>(`/organizations/${id}/gst-registrations`),
-  addGstRegistration: (id: string, body: GstRegistrationInput) =>
-    api.post<GstRegistration>(`/organizations/${id}/gst-registrations`, body),
-  makePrimary: (id: string, registrationId: string) =>
-    api.post<GstRegistration>(`/organizations/${id}/gst-registrations/${registrationId}/make-primary`),
 };
 
 export type OrganizationInput = Omit<Organization, 'id' | 'status' | 'ownerUserId' | 'createdAt'>;
-
-export interface GstRegistrationInput {
-  gstin: string;
-  legalName?: string;
-  tradeName?: string;
-  registrationType?: string;
-  primary: boolean;
-}
 
 export const storeApi = {
   list: () => api.get<Store[]>('/stores'),

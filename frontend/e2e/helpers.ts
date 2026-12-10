@@ -67,15 +67,16 @@ export async function activePlanId(api: APIRequestContext): Promise<string> {
 
 /**
  * Creates a tenant through the platform API, opens the owner's set-password link and signs the
- * owner in on the given page. Returns the tenant id.
+ * owner in on the given page. Returns the tenant id. With a GSTIN the first store is a REGULAR
+ * (GST-charging) store; without one it is unregistered.
  */
-export async function createOwner(page: Page, opts: { email: string; business: string; ownerName: string; storeName: string; city: string }): Promise<string> {
+export async function createOwner(page: Page, opts: { email: string; business: string; ownerName: string; storeName: string; city: string; gstin?: string }): Promise<string> {
   const api = await adminApi();
   const today = new Date().toISOString().slice(0, 10);
   const end = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
   const res = await api.post('/api/v1/platform/tenants', {
     data: { businessName: opts.business, ownerEmail: opts.email, ownerFullName: opts.ownerName, storeName: opts.storeName,
-      storeCity: opts.city, planId: await activePlanId(api), startDate: today, endDate: end },
+      storeCity: opts.city, gstin: opts.gstin, planId: await activePlanId(api), startDate: today, endDate: end },
   });
   expect(res.status(), await res.text()).toBe(201);
   const tenantId = (await res.json()).data.id as string;

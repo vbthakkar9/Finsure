@@ -153,6 +153,62 @@ class SalesInvoiceIT extends SalesTestSupport {
     }
 
     @Test
+    void compositionAndUnregisteredStoresBillWithoutTax() throws Exception {
+        Owner owner = registerOwner("Scheme Pharma");
+        UUID p = product(owner, "Scheme Product");
+        UUID batch = openingStock(owner, owner.storeId(), p, "SC1", LocalDate.now().plusYears(1), 10, 30);
+        // The store bills under its own GSTIN (any PAN) and the legal name of that GSTIN.
+        String storeGstin = gstin("24", randomPan());
+        setGstScheme(owner, "REGULAR", storeGstin, "Scheme Pharma Partners");
+        JsonNode regular = sold(owner, sale(List.of(line(p, batch, 1, 0)), List.of(pay("CASH", 45))));
+        assertThat(regular.get("gstScheme").asText()).isEqualTo("REGULAR");
+        assertThat(regular.get("seller").get("gstin").asText()).isEqualTo(storeGstin);
+        assertThat(regular.get("seller").get("legalName").asText()).isEqualTo("Scheme Pharma Partners");
+        assertThat(regular.get("seller").get("stateCode").asText()).isEqualTo("24");
+        assertThat(regular.get("cgstAmount").decimalValue()).isEqualByComparingTo("1.07");
+
+        // Composition: same price, no tax, the seller's GSTIN still printed. Even an
+        // inter-state business customer gets no IGST.
+        setGstScheme(owner, "COMPOSITION");
+        getAs(owner.cookie(), owner.orgId(), owner.storeId(), "/api/v1/sales/products?q=scheme")
+                .andExpect(jsonPath("$.data[0].gstRate", is(0)));
+        Map<String, Object> body = sale(List.of(line(p, batch, 2, 0)), List.of(pay("CASH", 90)));
+        body.put("customerId", customer(owner, "Pune Clinic", 0, "27"));
+        JsonNode composition = sold(owner, body);
+        assertThat(composition.get("gstScheme").asText()).isEqualTo("COMPOSITION");
+        assertThat(composition.get("taxMode").asText()).isEqualTo("INTRA");
+        assertThat(composition.get("taxableAmount").decimalValue()).isEqualByComparingTo("90");
+        assertThat(composition.get("cgstAmount").decimalValue()).isEqualByComparingTo("0");
+        assertThat(composition.get("sgstAmount").decimalValue()).isEqualByComparingTo("0");
+        assertThat(composition.get("igstAmount").decimalValue()).isEqualByComparingTo("0");
+        assertThat(composition.get("netAmount").decimalValue()).isEqualByComparingTo("90");
+        assertThat(composition.get("lines").get(0).get("gstRate").decimalValue()).isEqualByComparingTo("0");
+        assertThat(composition.get("seller").get("gstin").asText()).isEqualTo(storeGstin);
+
+        // Unregistered: no tax and no GSTIN on the bill.
+        setGstScheme(owner, "UNREGISTERED");
+        JsonNode unregistered = sold(owner, sale(List.of(line(p, batch, 1, 0)), List.of(pay("CASH", 45))));
+        assertThat(unregistered.get("gstScheme").asText()).isEqualTo("UNREGISTERED");
+        assertThat(unregistered.get("cgstAmount").decimalValue()).isEqualByComparingTo("0");
+        assertThat(unregistered.get("netAmount").decimalValue()).isEqualByComparingTo("45");
+        assertThat(unregistered.get("seller").get("gstin").isNull()).isTrue();
+
+        // Old bills keep the scheme they were issued under.
+        JsonNode old = dataOf(getAs(owner.cookie(), owner.orgId(), owner.storeId(), SALES + "/" + regular.get("id").asText()));
+        assertThat(old.get("gstScheme").asText()).isEqualTo("REGULAR");
+        assertThat(old.get("cgstAmount").decimalValue()).isEqualByComparingTo("1.07");
+
+        // A return of a tax-free bill has no tax either.
+        JsonNode cn = dataOf(postAs(owner.cookie(), owner.orgId(), owner.storeId(), SALES_RETURNS,
+                Map.of("invoiceId", composition.get("id").asText(), "refundMode", "CASH",
+                        "lines", List.of(Map.of("invoiceLineId", composition.get("lines").get(0).get("id").asText(),
+                                "quantity", 1))))
+                .andExpect(status().isCreated()));
+        assertThat(cn.get("taxableAmount").decimalValue()).isEqualByComparingTo("45");
+        assertThat(cn.get("netAmount").decimalValue()).isEqualByComparingTo("45");
+    }
+
+    @Test
     void creditSalesRespectTheLimit() throws Exception {
         Owner owner = registerOwner("Credit Pharma");
         UUID p = product(owner, "Credit Product");

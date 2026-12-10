@@ -82,11 +82,12 @@ public class SalesSupport {
         String scopeType = "STORE";
         UUID scopeId = ctx.storeId();
         if ("GST_REGISTRATION".equals(scope)) {
-            UUID registration = jdbc.query("SELECT gst_registration_id FROM stores WHERE id = :id",
-                    Map.of("id", ctx.storeId()), rs -> rs.next() ? rs.getObject(1, UUID.class) : null);
-            if (registration != null) {
+            // Stores sharing a GSTIN share its series; the scope id is derived from the GSTIN.
+            String gstin = jdbc.query("SELECT gstin FROM stores WHERE id = :id",
+                    Map.of("id", ctx.storeId()), rs -> rs.next() ? rs.getString(1) : null);
+            if (gstin != null) {
                 scopeType = "GST_REGISTRATION";
-                scopeId = registration;
+                scopeId = UUID.nameUUIDFromBytes(gstin.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
         }
         String full = (prefix == null || prefix.isEmpty() ? "" : prefix.endsWith("/") ? prefix : prefix + "/") + year + "/";
@@ -122,9 +123,18 @@ public class SalesSupport {
 
     public String storeState(AuthorizedContext ctx) {
         return jdbc.query("""
-                        SELECT coalesce(g.state_code, s.state_code) AS state FROM stores s
-                        LEFT JOIN organization_gst_registrations g ON g.id = s.gst_registration_id WHERE s.id = :id""",
+                        SELECT coalesce(substring(s.gstin FROM 1 FOR 2), s.state_code) AS state FROM stores s WHERE s.id = :id""",
                 Map.of("id", ctx.storeId()), rs -> rs.next() ? rs.getString("state") : null);
+    }
+
+    /** REGULAR stores charge GST; COMPOSITION and UNREGISTERED stores bill without tax. */
+    public String storeGstScheme(AuthorizedContext ctx) {
+        return jdbc.query("SELECT gst_scheme FROM stores WHERE id = :id", Map.of("id", ctx.storeId()),
+                rs -> rs.next() ? rs.getString("gst_scheme") : "REGULAR");
+    }
+
+    public static boolean chargesGst(String gstScheme) {
+        return "REGULAR".equals(gstScheme);
     }
 
     public void ledger(AuthorizedContext ctx, UUID storeId, UUID customerId, LocalDate date, String type,

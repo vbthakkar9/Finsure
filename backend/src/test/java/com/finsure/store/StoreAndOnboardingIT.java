@@ -1,7 +1,5 @@
 package com.finsure.store;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.finsure.common.validation.IndianTaxIds;
 import com.finsure.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -24,7 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Organization (business and legal entity), its GST registrations, stores and multi-store onboarding. */
+/** Organization (business and legal entity), stores with their own GSTINs and multi-store onboarding. */
 class StoreAndOnboardingIT extends AbstractIntegrationTest {
 
     @Test
@@ -45,73 +43,74 @@ class StoreAndOnboardingIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void gstRegistrationsShareThePanAndAreOnePerState() throws Exception {
+    void eachStoreCarriesItsOwnGstin() throws Exception {
         Owner owner = registerOwner("Gstin Pharma");
-        String pan = randomPan();
-        String gujarat = gstin("24", pan);
-        String bad = gujarat.substring(0, 14) + (gujarat.charAt(14) == 'A' ? 'B' : 'A');
-        addGst(owner, bad).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code", is("INVALID_GSTIN")));
-        addGst(owner, gujarat).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.stateCode", is("24")))
-                .andExpect(jsonPath("$.data.primary", is(true)));
-        // The first GSTIN fixes the organization's PAN.
-        mvc.perform(get("/api/v1/organizations/" + owner.orgId()).cookie(owner.cookie()))
-                .andExpect(jsonPath("$.data.pan", is(pan)));
-        // Another PAN is refused.
-        addGst(owner, gstin("27", randomPan())).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code", is("PAN_GSTIN_MISMATCH")));
-        // A second active registration in the same state is refused.
-        String secondGujarat = "24" + pan + "2Z";
-        secondGujarat += IndianTaxIds.gstinCheckDigit(secondGujarat);
-        addGst(owner, secondGujarat).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code", is("GST_STATE_EXISTS")));
-        String maharashtra = gstin("27", pan);
-        addGst(owner, maharashtra).andExpect(status().isCreated()).andExpect(jsonPath("$.data.primary", is(false)));
-        // A GSTIN is registered once across all tenants.
-        Owner other = registerOwner("Gstin Other");
-        addGst(other, maharashtra).andExpect(status().isConflict()).andExpect(jsonPath("$.error.code", is("GSTIN_EXISTS")));
+        String alpha = gstin("24", randomPan());
+        String beta = gstin("24", randomPan());
 
-        // Make Maharashtra primary: exactly one primary remains.
-        JsonNode list = data(mvc.perform(get("/api/v1/organizations/" + owner.orgId() + "/gst-registrations")
-                .cookie(owner.cookie())).andExpect(status().isOk()).andReturn());
-        assertThat(list).hasSize(2);
-        String mhId = null;
-        for (JsonNode g : list) {
-            if ("27".equals(g.get("stateCode").asText())) {
-                mhId = g.get("id").asText();
-            }
-        }
-        mvc.perform(post("/api/v1/organizations/" + owner.orgId() + "/gst-registrations/" + mhId + "/make-primary")
-                        .cookie(owner.cookie()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.primary", is(true)));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM organization_gst_registrations WHERE organization_id = ? AND is_primary",
-                Integer.class, owner.orgId())).isEqualTo(1);
+        // The GSTIN sets the store's state; the legal name is the GSTIN holder's.
+        createStoreRaw(owner, Map.of("name", "Navrangpura", "gstScheme", "REGULAR", "gstin", alpha.toLowerCase(),
+                        "gstLegalName", "Alpha Pharma LLP"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.gstin", is(alpha)))
+                .andExpect(jsonPath("$.data.gstLegalName", is("Alpha Pharma LLP")))
+                .andExpect(jsonPath("$.data.stateCode", is("24")))
+                .andExpect(jsonPath("$.data.gstScheme", is("REGULAR")));
+        // Another PAN in the same state is fine.
+        createStoreRaw(owner, Map.of("name", "Maninagar", "stateCode", "24", "gstin", beta))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.gstin", is(beta)))
+                .andExpect(jsonPath("$.data.gstLegalName", nullValue()))
+                .andExpect(jsonPath("$.data.gstScheme", is("REGULAR")));
+        // Several stores may share a GSTIN, each with its own scheme.
+        createStoreRaw(owner, Map.of("name", "Satellite", "gstScheme", "COMPOSITION", "gstin", alpha))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.gstScheme", is("COMPOSITION")));
+
+        // Refused, nothing created.
+        createStoreRaw(owner, Map.of("name", "Mysuru", "stateCode", "29", "gstScheme", "REGULAR"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code", is("GSTIN_REQUIRED")));
+        createStoreRaw(owner, Map.of("name", "Rajkot", "gstScheme", "UNREGISTERED", "gstin", alpha))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code", is("GSTIN_NOT_ALLOWED")));
+        String bad = alpha.substring(0, 14) + (alpha.charAt(14) == 'A' ? 'B' : 'A');
+        createStoreRaw(owner, Map.of("name", "Typo", "gstin", bad))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code", is("INVALID_GSTIN")));
+        createStoreRaw(owner, Map.of("name", "Mismatch", "stateCode", "27", "gstin", alpha))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code", is("STATE_GSTIN_MISMATCH")));
+        createStoreRaw(owner, Map.of("name", "Bad", "gstScheme", "EXEMPT"))
+                .andExpect(status().isBadRequest());
+
+        // No scheme and no GSTIN: unregistered. Last, as the 5th store (the test plan's limit).
+        createStoreRaw(owner, Map.of("name", "Bengaluru", "stateCode", "29"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.gstin", nullValue()))
+                .andExpect(jsonPath("$.data.gstScheme", is("UNREGISTERED")));
+        // The organization has no GST registrations of its own any more.
+        mvc.perform(get("/api/v1/organizations/" + owner.orgId() + "/gst-registrations").cookie(owner.cookie()))
+                .andExpect(status().is4xxClientError());
+    }
+
+    /** V15 re-keys GSTIN invoice series in SQL; it must give the id SalesSupport derives in Java. */
+    @Test
+    void migrationGstinSeriesKeyMatchesJava() {
+        String gstin = gstin("24", randomPan());
+        UUID sql = jdbc.queryForObject("""
+                SELECT overlay(overlay(h PLACING '3' FROM 13 FOR 1)
+                               PLACING substr('89ab', ((('x' || substr(h, 17, 1))::bit(4)::int) & 3) + 1, 1) FROM 17 FOR 1)::uuid
+                  FROM (SELECT md5(?) AS h) x""", UUID.class, gstin);
+        assertThat(sql).isEqualTo(UUID.nameUUIDFromBytes(gstin.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 
     @Test
-    void storesUseTheGstRegistrationOfTheirState() throws Exception {
-        Owner owner = registerOwner("State Pharma");
-        String pan = randomPan();
-        String gujaratId = data(addGst(owner, gstin("24", pan)).andExpect(status().isCreated()).andReturn()).get("id").asText();
-        addGst(owner, gstin("27", pan)).andExpect(status().isCreated());
-
-        // State given: the registration of that state is used.
-        createStoreRaw(owner, Map.of("name", "Andheri", "stateCode", "27"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.gstin", is(gstin("27", pan))));
-        // A state without registration: the store has no GSTIN.
-        createStoreRaw(owner, Map.of("name", "Bengaluru", "stateCode", "29"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.gstin", nullValue()));
-        // Explicit registration of another state is refused.
-        createStoreRaw(owner, Map.of("name", "Mismatch", "stateCode", "27", "gstRegistrationId", gujaratId))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code", is("STATE_GSTIN_MISMATCH")));
-        // Another organization's registration is refused.
-        Owner other = registerOwner("State Other");
-        createStoreRaw(other, Map.of("name", "Foreign", "gstRegistrationId", gujaratId))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code", is("INVALID_GST_REGISTRATION")));
+    void tenantCreationPutsTheGstinOnTheFirstStore() throws Exception {
+        Owner owner = registerOwner("Gstin Tenant Pharma", true);
+        assertThat(jdbc.queryForObject("SELECT gst_scheme FROM stores WHERE id = ?", String.class, owner.storeId()))
+                .isEqualTo("REGULAR");
+        assertThat(jdbc.queryForObject("SELECT gstin FROM stores WHERE id = ?", String.class, owner.storeId()))
+                .startsWith("24");
+        Owner plain = registerOwner("No Gstin Tenant Pharma");
+        assertThat(jdbc.queryForObject("SELECT gst_scheme FROM stores WHERE id = ?", String.class, plain.storeId()))
+                .isEqualTo("UNREGISTERED");
     }
 
     @Test
@@ -127,8 +126,7 @@ class StoreAndOnboardingIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.stores", hasSize(2)));
         mvc.perform(withContext(get("/api/v1/onboarding/status"), owner.cookie(), owner.orgId(), null))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.stores", is(3)))
-                .andExpect(jsonPath("$.data.gstRegistrations", is(0)));
+                .andExpect(jsonPath("$.data.stores", is(3)));
     }
 
     @Test
@@ -206,14 +204,6 @@ class StoreAndOnboardingIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.legalName", is("Profile Pharma Private Limited")))
                 .andExpect(jsonPath("$.data.pan", is(pan)))
                 .andExpect(jsonPath("$.data.invoiceTerms", is("Goods once sold will not be taken back.")));
-        // A GSTIN of another PAN is refused afterwards.
-        addGst(owner, gstin("24", randomPan())).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code", is("PAN_GSTIN_MISMATCH")));
-    }
-
-    private ResultActions addGst(Owner owner, String gstin) throws Exception {
-        return mvc.perform(post("/api/v1/organizations/" + owner.orgId() + "/gst-registrations").cookie(owner.cookie())
-                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("gstin", gstin))));
     }
 
     private ResultActions createStoreRaw(Owner owner, Map<String, Object> store) throws Exception {

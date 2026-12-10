@@ -108,6 +108,11 @@ public abstract class AbstractIntegrationTest {
      * session and first store.
      */
     protected Owner registerOwner(String businessName) throws Exception {
+        return registerOwner(businessName, false);
+    }
+
+    /** As {@link #registerOwner(String)}; {@code withGstin} adds a Gujarat GSTIN, so the store is REGULAR. */
+    protected Owner registerOwner(String businessName, boolean withGstin) throws Exception {
         String email = uniqueEmail("owner");
         Map<String, Object> body = new java.util.HashMap<>();
         body.put("businessName", businessName);
@@ -117,6 +122,9 @@ public abstract class AbstractIntegrationTest {
         body.put("storeCity", "Ahmedabad");
         body.put("storeStateCode", "24");
         body.put("storePincode", "380001");
+        if (withGstin) {
+            body.put("gstin", gstin("24", randomPan()));
+        }
         body.put("planId", testPlanId());
         body.put("startDate", java.time.LocalDate.now().minusDays(1).toString());
         body.put("endDate", java.time.LocalDate.now().plusDays(30).toString());

@@ -49,9 +49,8 @@ public class DashboardService {
                 .addValue("storeId", ctx.storeId(), java.sql.Types.OTHER);
 
         List<StoreRow> stores = new ArrayList<>(jdbc.query("""
-                        SELECT s.id, s.code, s.name, s.city, s.state_code, g.gstin, s.status
+                        SELECT s.id, s.code, s.name, s.city, s.state_code, s.gstin, s.status
                         FROM stores s
-                        LEFT JOIN organization_gst_registrations g ON g.id = s.gst_registration_id
                         WHERE s.organization_id = :orgId
                           AND (CAST(:storeId AS uuid) IS NULL OR s.id = :storeId)
                         ORDER BY s.name""", params,
@@ -60,7 +59,7 @@ public class DashboardService {
         stores.removeIf(s -> !accessible.contains(s.id()));
 
         Long gstRegistrations = jdbc.queryForObject("""
-                SELECT count(*) FROM organization_gst_registrations WHERE organization_id = :orgId AND status = 'ACTIVE'""",
+                SELECT count(DISTINCT gstin) FROM stores WHERE organization_id = :orgId AND status = 'ACTIVE'""",
                 params, Long.class);
         Long members = jdbc.queryForObject("""
                 SELECT count(*) FROM organization_members WHERE organization_id = :orgId AND status = 'ACTIVE'""",

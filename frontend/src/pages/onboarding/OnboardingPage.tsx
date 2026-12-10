@@ -9,13 +9,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import { z } from 'zod';
-import { onboardingApi, organizationApi } from '@/api/endpoints';
+import { onboardingApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { usePermissions } from '@/hooks/usePermissions';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState, TableSkeleton } from '@/components/common/States';
-import { StoreFormFields, EMPTY_STORE } from '@/features/stores/StoreFormFields';
+import { StoreFormFields, EMPTY_STORE, storeInput } from '@/features/stores/StoreFormFields';
 import { compact, storeDetailsSchema } from '@/validations/schemas';
 
 const STEP_LINKS: Record<string, string> = {
@@ -28,7 +28,7 @@ const STEP_LINKS: Record<string, string> = {
 const wizardSchema = z.object({ stores: z.array(z.object({ store: storeDetailsSchema })).min(1) });
 type WizardForm = z.infer<typeof wizardSchema>;
 
-/** Multi-store onboarding: add several stores in one step. Each store uses the GSTIN of its state. */
+/** Multi-store onboarding: add several stores in one step. Each store carries its own GSTIN. */
 export function OnboardingPage() {
   const ctx = useBusinessContext();
   const navigate = useNavigate();
@@ -37,7 +37,6 @@ export function OnboardingPage() {
   const { enqueueSnackbar } = useSnackbar();
   const orgId = ctx.selection?.organizationId;
   const status = useQuery({ queryKey: ['onboarding-status', orgId], queryFn: onboardingApi.status, enabled: ctx.ready });
-  const gst = useQuery({ queryKey: ['gst', orgId], queryFn: () => organizationApi.gstRegistrations(orgId!), enabled: ctx.ready && !!orgId });
 
   const { control, handleSubmit, reset } = useForm<WizardForm>({
     resolver: zodResolver(wizardSchema),
@@ -47,7 +46,7 @@ export function OnboardingPage() {
 
   const mutation = useMutation({
     mutationFn: (v: WizardForm) =>
-      onboardingApi.addStores(v.stores.map((s) => compact({ ...s.store, gstRegistrationId: s.store.gstRegistrationId || undefined }))),
+      onboardingApi.addStores(v.stores.map((s) => compact(storeInput(s.store)))),
     onSuccess: async (result) => {
       enqueueSnackbar(`${result.stores.length} store${result.stores.length === 1 ? '' : 's'} added`, { variant: 'success' });
       queryClient.invalidateQueries({ queryKey: ['onboarding-status'] });
@@ -67,7 +66,7 @@ export function OnboardingPage() {
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', lg: '320px 1fr' }, alignItems: 'start' }}>
         <Card>
           <CardHeader title="Setup checklist" titleTypographyProps={{ variant: 'h6' }}
-            subheader={`${status.data!.stores} stores · ${status.data!.gstRegistrations} GSTINs`} />
+            subheader={`${status.data!.stores} stores`} />
           <List dense>
             {status.data!.steps.map((step) => (
               <ListItem key={step.key} secondaryAction={!step.done && STEP_LINKS[step.key] !== '/onboarding' &&
@@ -110,7 +109,7 @@ export function OnboardingPage() {
                         </Tooltip>
                       )}
                     </Stack>
-                    <StoreFormFields control={control} prefix={`stores.${index}.store`} gstRegistrations={gst.data} />
+                    <StoreFormFields control={control} prefix={`stores.${index}.store`} />
                     {index < fields.length - 1 && <Divider sx={{ mt: 3 }} />}
                   </Box>
                 ))}

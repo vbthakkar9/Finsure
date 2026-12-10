@@ -55,7 +55,6 @@ public class OnboardingService {
         AuthorizedContext ctx = contextResolver.resolveOrganization(SecurityUtils.currentUserId());
         authorizationService.require(ctx, "ORG_VIEW");
         UUID orgId = ctx.organizationId();
-        long gst = count("SELECT count(*) FROM organization_gst_registrations WHERE organization_id = ? AND status = 'ACTIVE'", orgId);
         long stores = count("SELECT count(*) FROM stores WHERE organization_id = ? AND status = 'ACTIVE'", orgId);
         long profile = count("""
                 SELECT count(*) FROM organizations WHERE id = ?
@@ -68,10 +67,9 @@ public class OnboardingService {
                 ctx.tenantId(), orgId, orgId);
         List<Step> steps = List.of(
                 new Step("ORGANIZATION_PROFILE", "Complete the organization address", profile > 0),
-                new Step("GST_REGISTRATION", "Add a GST registration", gst > 0),
                 new Step("STORES", "Add your stores", stores > 0),
                 new Step("INVOICE_PREFIX", "Set an invoice number prefix", prefix > 0));
-        return new OnboardingStatus(orgId, gst, stores, steps, steps.stream().allMatch(Step::done));
+        return new OnboardingStatus(orgId, stores, steps, steps.stream().allMatch(Step::done));
     }
 
     private long count(String sql, Object... args) {

@@ -62,26 +62,14 @@ export interface EffectivePermissions {
   permissions: string[];
 }
 
-/** One GSTIN of the organization (one per state, all under the organization's PAN). */
-export interface GstRegistration {
-  id: string;
-  gstin: string;
-  stateCode: string;
-  legalName: string | null;
-  tradeName: string | null;
-  registrationType: string;
-  effectiveFrom: string | null;
-  effectiveTo: string | null;
-  primary: boolean;
-  status: string;
-  storesUsing: number;
-}
-
 export interface Store {
   id: string;
   organizationId: string;
-  gstRegistrationId: string | null;
   gstin: string | null;
+  /** Legal name printed on bills; null = the organization's legal name. */
+  gstLegalName: string | null;
+  /** REGULAR, COMPOSITION or UNREGISTERED. */
+  gstScheme: string;
   code: string;
   name: string;
   storeType: string;
@@ -103,7 +91,9 @@ export interface StoreDetailsInput {
   name: string;
   code?: string;
   storeType?: string;
-  gstRegistrationId?: string | null;
+  gstScheme?: string;
+  gstin?: string;
+  gstLegalName?: string;
   drugLicenseNumber?: string;
   phone?: string;
   email?: string;
@@ -499,7 +489,6 @@ export interface OwnerDashboard {
 
 export interface OnboardingStatus {
   organizationId: string;
-  gstRegistrations: number;
   stores: number;
   steps: { key: string; label: string; done: boolean }[];
   complete: boolean;

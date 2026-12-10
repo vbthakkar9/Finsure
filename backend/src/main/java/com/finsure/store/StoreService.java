@@ -10,8 +10,7 @@ import com.finsure.authorization.ContextAccessDeniedException;
 import com.finsure.authorization.ScopeType;
 import com.finsure.common.exception.BusinessException;
 import com.finsure.configuration.sequence.NumberSequenceService;
-import com.finsure.organization.entity.OrganizationGstRegistration;
-import com.finsure.organization.repository.OrganizationGstRegistrationRepository;
+import com.finsure.common.validation.IndianTaxIds;
 import com.finsure.security.principal.SecurityUtils;
 import com.finsure.store.dto.StoreDtos.StoreDetails;
 import com.finsure.store.dto.StoreDtos.StoreDto;
@@ -34,14 +33,11 @@ import org.springframework.util.StringUtils;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
- * Stores of the organization. A store uses the organization's GST registration of its state:
- * an explicitly chosen registration must belong to the organization and match the store's state.
+ * Stores of the organization. Each store carries its own GSTIN (any PAN) and GST scheme.
  */
 @Service
 @RequiredArgsConstructor
@@ -49,7 +45,6 @@ public class StoreService {
 
     private final StoreRepository storeRepository;
     private final StoreSettingsRepository storeSettingsRepository;
-    private final OrganizationGstRegistrationRepository gstRepository;
     private final StoreMapper mapper;
     private final CommonAuthorizationService authorizationService;
     private final BusinessContextResolver contextResolver;
@@ -186,34 +181,43 @@ public class StoreService {
         store.setPincode(blankToNull(d.pincode()));
 
         String stateCode = blankToNull(d.stateCode());
-        OrganizationGstRegistration reg = resolveGstRegistration(store.getOrganizationId(), d.gstRegistrationId(), stateCode);
-        store.setGstRegistrationId(reg != null ? reg.getId() : null);
-        store.setStateCode(reg != null ? reg.getStateCode() : stateCode);
-    }
-
-    /**
-     * An explicit registration must belong to the organization and match the store's state.
-     * Otherwise the organization's active registration of the store's state is used; a store
-     * without a state takes the primary registration (and its state). None is fine: the store
-     * then sells without a GSTIN (e.g. a state where the business is not yet registered).
-     */
-    private OrganizationGstRegistration resolveGstRegistration(UUID orgId, UUID requestedId, String stateCode) {
-        List<OrganizationGstRegistration> active = gstRepository.findByOrganizationIdOrderByStateCodeAscGstinAsc(orgId)
-                .stream().filter(r -> "ACTIVE".equals(r.getStatus())).toList();
-        if (requestedId != null) {
-            OrganizationGstRegistration reg = gstRepository.findByIdAndOrganizationId(requestedId, orgId)
-                    .orElseThrow(() -> BusinessException.badRequest("INVALID_GST_REGISTRATION",
-                            "The GST registration does not belong to this organization"));
-            if (stateCode != null && !stateCode.equals(reg.getStateCode())) {
-                throw BusinessException.badRequest("STATE_GSTIN_MISMATCH",
-                        "The store's state must match the state of its GST registration (" + reg.getStateCode() + ")");
+        boolean creating = store.getId() == null;
+        String sentGstin = StringUtils.hasText(d.gstin()) ? IndianTaxIds.normalize(d.gstin()) : null;
+        // Omitted scheme: keep the store's scheme on update; work it out on create.
+        String scheme = d.gstScheme() != null ? d.gstScheme() : creating ? null : store.getGstScheme();
+        String gstin = sentGstin != null ? sentGstin : creating ? null : store.getGstin();
+        if (scheme == null) {
+            scheme = gstin != null ? "REGULAR" : "UNREGISTERED";
+        }
+        store.setGstScheme(scheme);
+        if ("UNREGISTERED".equals(scheme)) {
+            if (sentGstin != null) {
+                throw BusinessException.badRequest("GSTIN_NOT_ALLOWED", "gstin", "An unregistered store has no GSTIN");
             }
-            return reg;
+            store.setGstin(null);
+            store.setGstLegalName(null);
+            store.setStateCode(stateCode);
+            return;
         }
-        if (stateCode != null) {
-            return active.stream().filter(r -> stateCode.equals(r.getStateCode())).findFirst().orElse(null);
+        if (gstin == null) {
+            throw BusinessException.badRequest("GSTIN_REQUIRED", "gstin",
+                    "A " + scheme.toLowerCase(Locale.ROOT) + " store needs its GSTIN. "
+                            + "Enter the GSTIN, or mark the store as unregistered.");
         }
-        return active.stream().filter(OrganizationGstRegistration::isPrimary).findFirst().orElse(null);
+        if (!IndianTaxIds.isValidGstin(gstin)) {
+            throw BusinessException.badRequest("INVALID_GSTIN", "gstin", "GSTIN " + gstin + " is not valid");
+        }
+        String gstState = IndianTaxIds.stateCodeOf(gstin);
+        if (stateCode != null && !stateCode.equals(gstState)) {
+            throw BusinessException.badRequest("STATE_GSTIN_MISMATCH", "stateCode",
+                    "The store's state must match the state of its GSTIN (" + gstState + ")");
+        }
+        store.setGstin(gstin);
+        // The form sends the legal name with the GSTIN; without a GSTIN the current name is kept.
+        if (sentGstin != null) {
+            store.setGstLegalName(blankToNull(d.gstLegalName()));
+        }
+        store.setStateCode(gstState);
     }
 
     private String resolveCode(UUID tenantId, UUID orgId, String requested) {
@@ -241,12 +245,7 @@ public class StoreService {
     }
 
     private List<StoreDto> toDtos(List<Store> stores) {
-        Map<UUID, String> gstins = gstRepository.findAllById(stores.stream().map(Store::getGstRegistrationId)
-                        .filter(Objects::nonNull).collect(Collectors.toSet())).stream()
-                .collect(Collectors.toMap(OrganizationGstRegistration::getId, OrganizationGstRegistration::getGstin));
-        return stores.stream()
-                .map(s -> mapper.toDto(s, s.getGstRegistrationId() == null ? null : gstins.get(s.getGstRegistrationId())))
-                .toList();
+        return stores.stream().map(mapper::toDto).toList();
     }
 
     private static String blankToNull(String v) {

@@ -65,13 +65,12 @@ public class PurchaseSupport {
     }
 
     /**
-     * INTRA when the store's GST state (its GST registration, else its address) is the supplier's
+     * INTRA when the store's GST state (its GSTIN, else its address) is the supplier's
      * state or the supplier has no state; INTER otherwise.
      */
     public String taxMode(AuthorizedContext storeCtx, String supplierState) {
         String storeState = jdbc.query("""
-                        SELECT coalesce(g.state_code, s.state_code) AS state FROM stores s
-                        LEFT JOIN organization_gst_registrations g ON g.id = s.gst_registration_id
+                        SELECT coalesce(substring(s.gstin FROM 1 FOR 2), s.state_code) AS state FROM stores s
                         WHERE s.id = :id""",
                 Map.of("id", storeCtx.storeId()), rs -> rs.next() ? rs.getString("state") : null);
         if (supplierState == null || storeState == null || supplierState.equals(storeState)) {

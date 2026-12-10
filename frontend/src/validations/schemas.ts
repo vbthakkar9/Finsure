@@ -88,21 +88,35 @@ export const resetSchema = z
   .object({ password: passwordField, confirmPassword: z.string() })
   .refine((d) => d.password === d.confirmPassword, { path: ['confirmPassword'], message: 'Passwords do not match' });
 
-export const storeDetailsSchema = z.object({
-  name: z.string().trim().min(2, 'Enter the store name').max(200),
-  code: z.string().trim().regex(/^$|^[A-Za-z0-9_-]{1,30}$/, 'Letters, digits, - and _ only').optional(),
-  storeType: z.enum(['RETAIL', 'WHOLESALE']),
-  gstRegistrationId: z.string().optional(),
-  drugLicenseNumber: optionalText(100),
-  phone: z.string().trim().regex(/^$|^[+0-9 -]{7,20}$/, 'Enter a valid phone number').optional(),
-  email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
-  addressLine1: optionalText(200),
-  addressLine2: optionalText(200),
-  city: optionalText(100),
-  district: optionalText(100),
-  stateCode,
-  pincode,
-});
+export const storeDetailsSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Enter the store name').max(200),
+    code: z.string().trim().regex(/^$|^[A-Za-z0-9_-]{1,30}$/, 'Letters, digits, - and _ only').optional(),
+    storeType: z.enum(['RETAIL', 'WHOLESALE']),
+    /** '' = automatic (REGULAR when a GSTIN is entered, otherwise UNREGISTERED). */
+    gstScheme: z.enum(['', 'REGULAR', 'COMPOSITION', 'UNREGISTERED']),
+    /** The store's own GSTIN (any PAN). Its first two digits are the store's state. */
+    gstin: gstinField,
+    /** Legal name of the GSTIN holder printed on bills; empty = the organization's legal name. */
+    gstLegalName: optionalText(200),
+    drugLicenseNumber: optionalText(100),
+    phone: z.string().trim().regex(/^$|^[+0-9 -]{7,20}$/, 'Enter a valid phone number').optional(),
+    email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
+    addressLine1: optionalText(200),
+    addressLine2: optionalText(200),
+    city: optionalText(100),
+    district: optionalText(100),
+    stateCode,
+    pincode,
+  })
+  .superRefine((d, ctx) => {
+    if ((d.gstScheme === 'REGULAR' || d.gstScheme === 'COMPOSITION') && !d.gstin) {
+      ctx.addIssue({ code: 'custom', path: ['gstin'], message: "Enter the store's GSTIN, or choose Unregistered" });
+    }
+    if (d.gstScheme !== 'UNREGISTERED' && d.gstin && d.stateCode && !d.gstin.startsWith(d.stateCode)) {
+      ctx.addIssue({ code: 'custom', path: ['stateCode'], message: 'State must match the GSTIN state code' });
+    }
+  });
 export type StoreDetailsForm = z.infer<typeof storeDetailsSchema>;
 
 /** The organization: the business, its legal identity and invoice terms. */
@@ -123,15 +137,6 @@ export const organizationSchema = z.object({
 });
 export type OrganizationForm = z.infer<typeof organizationSchema>;
 
-/** A GST registration of the organization: one per state, all under the organization's PAN. */
-export const gstRegistrationSchema = z.object({
-  gstin: z.string().trim().toUpperCase().refine((v) => isValidGstin(v), 'Enter a valid 15-character GSTIN'),
-  tradeName: optionalText(200),
-  registrationType: z.enum(['REGULAR', 'COMPOSITION']),
-  primary: z.boolean(),
-});
-export type GstRegistrationForm = z.infer<typeof gstRegistrationSchema>;
-
 export const BUSINESS_TYPES = [
   { value: 'PROPRIETORSHIP', label: 'Proprietorship' },
   { value: 'PARTNERSHIP', label: 'Partnership' },
@@ -146,6 +151,17 @@ export const STORE_TYPES = [
   { value: 'RETAIL', label: 'Retail pharmacy' },
   { value: 'WHOLESALE', label: 'Wholesale' },
 ];
+
+/** GST scheme of a store: decides whether its bills charge GST and how they are titled. */
+export const GST_SCHEMES = [
+  { value: 'REGULAR', label: 'Regular (tax invoice)' },
+  { value: 'COMPOSITION', label: 'Composition (bill of supply, no GST)' },
+  { value: 'UNREGISTERED', label: 'Unregistered (no GSTIN, no GST)' },
+];
+
+export function gstSchemeLabel(scheme: string | null | undefined): string {
+  return scheme === 'COMPOSITION' ? 'Composition' : scheme === 'UNREGISTERED' ? 'Unregistered' : 'Regular';
+}
 
 /** Removes empty strings so optional fields are sent as absent. */
 export function compact<T extends Record<string, unknown>>(values: T): T {

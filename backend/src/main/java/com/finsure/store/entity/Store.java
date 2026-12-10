@@ -25,8 +25,17 @@ public class Store extends AuditableEntity {
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
 
-    @Column(name = "gst_registration_id")
-    private UUID gstRegistrationId;
+    /** GSTIN the store bills under (any PAN). Null for an UNREGISTERED store. */
+    @Column(name = "gstin", length = 15)
+    private String gstin;
+
+    /** Legal name of the GSTIN holder, printed on bills. Null = the organization's legal name. */
+    @Column(name = "gst_legal_name", length = 200)
+    private String gstLegalName;
+
+    /** REGULAR, COMPOSITION or UNREGISTERED: decides whether bills charge GST and how they are titled. */
+    @Column(name = "gst_scheme", nullable = false, length = 20)
+    private String gstScheme = "REGULAR";
 
     @Column(name = "code", nullable = false, length = 30)
     private String code;

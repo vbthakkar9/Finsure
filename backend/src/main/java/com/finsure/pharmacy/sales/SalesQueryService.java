@@ -45,6 +45,7 @@ public class SalesQueryService {
         AuthorizedContext ctx = counter();
         LocalDate today = support.inventory().today(ctx);
         String barcode = Barcodes.normalize(text(query));
+        boolean chargesGst = SalesSupport.chargesGst(support.storeGstScheme(ctx));
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("orgId", ctx.organizationId()).addValue("storeId", ctx.storeId()).addValue("today", today)
                 .addValue("q", MasterDataSupport.like(query), Types.VARCHAR).addValue("barcode", barcode, Types.VARCHAR)
@@ -83,7 +84,7 @@ public class SalesQueryService {
                     return new PosProduct(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"),
                             rs.getString("strength"), rs.getString("generic_name"), rs.getString("manufacturer_name"),
                             rs.getString("pack_unit"), rs.getInt("units_per_pack"), mrp, price.min(mrp),
-                            rs.getBigDecimal("gst_rate"), rs.getString("schedule"),
+                            chargesGst ? rs.getBigDecimal("gst_rate") : BigDecimal.ZERO, rs.getString("schedule"),
                             rs.getBoolean("prescription_required"), rs.getBigDecimal("stock"),
                             rs.getObject("nearest_expiry", LocalDate.class), rs.getString("barcode"),
                             rs.getBoolean("sellable"));

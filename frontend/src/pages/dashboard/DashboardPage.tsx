@@ -56,7 +56,7 @@ export function DashboardPage() {
 
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
             <StatCard label="Stores" value={data.kpis.stores} hint={`${data.kpis.activeStores} active`} icon={<StorefrontOutlinedIcon />} />
-            <StatCard label="GST registrations" value={data.kpis.gstRegistrations} icon={<ReceiptLongOutlinedIcon />} />
+            <StatCard label="GSTINs" value={data.kpis.gstRegistrations} icon={<ReceiptLongOutlinedIcon />} />
             <StatCard label="Team members" value={data.kpis.members} icon={<PeopleAltOutlinedIcon />} />
           </Box>
 

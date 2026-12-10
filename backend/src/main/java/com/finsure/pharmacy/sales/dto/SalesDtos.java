@@ -93,7 +93,7 @@ public final class SalesDtos {
     public record InvoiceDto(UUID id, String invoiceNo, LocalDate invoiceDate, Instant createdAt, UUID storeId,
                              Seller seller, UUID customerId, String customerCode, String customerName,
                              String customerMobile, String customerGstin, String placeOfSupply, String taxMode,
-                             String pricingMode, boolean prescriptionConfirmed, BigDecimal grossAmount,
+                             String gstScheme, String pricingMode, boolean prescriptionConfirmed, BigDecimal grossAmount,
                              BigDecimal discountAmount, BigDecimal taxableAmount, BigDecimal cgstAmount,
                              BigDecimal sgstAmount, BigDecimal igstAmount, BigDecimal cessAmount, BigDecimal roundOff,
                              BigDecimal netAmount, BigDecimal paidAmount, BigDecimal creditAmount,

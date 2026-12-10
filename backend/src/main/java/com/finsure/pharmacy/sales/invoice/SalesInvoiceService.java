@@ -88,7 +88,9 @@ public class SalesInvoiceService {
             }
         }
         String storeState = support.storeState(ctx);
-        boolean inter = customer != null && customer.gstin() != null && customer.stateCode() != null
+        String gstScheme = support.storeGstScheme(ctx);
+        boolean chargesGst = SalesSupport.chargesGst(gstScheme);
+        boolean inter = chargesGst && customer != null && customer.gstin() != null && customer.stateCode() != null
                 && storeState != null && !customer.stateCode().equals(storeState);
         String placeOfSupply = inter ? customer.stateCode() : storeState;
         String pricingMode = support.config(ctx, "billing.pricing_mode");
@@ -99,7 +101,7 @@ public class SalesInvoiceService {
         List<Line> lines = new ArrayList<>();
         boolean rxNeeded = false;
         for (int i = 0; i < r.lines().size(); i++) {
-            Line line = line(ctx, r.lines().get(i), "lines." + i + ".", today, maxDiscount, inclusive, !inter);
+            Line line = line(ctx, r.lines().get(i), "lines." + i + ".", today, maxDiscount, inclusive, !inter, chargesGst);
             rxNeeded |= line.prescriptionRequired;
             lines.add(line);
         }
@@ -158,11 +160,11 @@ public class SalesInvoiceService {
         jdbc.update("""
                         INSERT INTO sales_invoices (id, tenant_id, organization_id, store_id, invoice_no, invoice_date,
                             client_request_id, customer_id, customer_name, customer_mobile, customer_gstin, place_of_supply,
-                            tax_mode, pricing_mode, prescription_confirmed, gross_amount, discount_amount, taxable_amount,
+                            tax_mode, gst_scheme, pricing_mode, prescription_confirmed, gross_amount, discount_amount, taxable_amount,
                             cgst_amount, sgst_amount, igst_amount, cess_amount, round_off, net_amount, paid_amount,
                             credit_amount, remarks, created_by)
                         VALUES (:id, :tenantId, :orgId, :storeId, :no, :today, :rid, :customerId, :customerName,
-                            :customerMobile, :gstin, :pos, :taxMode, :pricingMode, :rx, :gross, :discount, :taxable, :cgst,
+                            :customerMobile, :gstin, :pos, :taxMode, :gstScheme, :pricingMode, :rx, :gross, :discount, :taxable, :cgst,
                             :sgst, :igst, :cess, :roundOff, :net, :paid, :credit, :remarks, :userId)""",
                 new MapSqlParameterSource().addValue("id", id).addValue("tenantId", ctx.tenantId())
                         .addValue("orgId", ctx.organizationId()).addValue("storeId", ctx.storeId())
@@ -172,6 +174,7 @@ public class SalesInvoiceService {
                         .addValue("customerMobile", customerMobile, Types.VARCHAR)
                         .addValue("gstin", customer == null ? null : customer.gstin(), Types.VARCHAR)
                         .addValue("pos", placeOfSupply, Types.VARCHAR).addValue("taxMode", inter ? "INTER" : "INTRA")
+                        .addValue("gstScheme", gstScheme)
                         .addValue("pricingMode", inclusive ? "TAX_INCLUSIVE" : "TAX_EXCLUSIVE")
                         .addValue("rx", r.prescriptionConfirmed() && rxNeeded)
                         .addValue("gross", totals.gross()).addValue("discount", totals.discount())
@@ -248,7 +251,7 @@ public class SalesInvoiceService {
     }
 
     private Line line(AuthorizedContext ctx, SaleLineRequest r, String f, LocalDate today, BigDecimal maxDiscount,
-                      boolean inclusive, boolean intra) {
+                      boolean inclusive, boolean intra, boolean chargesGst) {
         Map<String, Object> p = jdbc.query("""
                         SELECT p.status, p.hsn_code, p.schedule, p.prescription_required, p.tax_category_id,
                                t.tax_type, t.gst_rate, t.cess_rate, coalesce(sps.is_active, TRUE) AS sold_here
@@ -265,7 +268,8 @@ public class SalesInvoiceService {
                     m.put("schedule", rs.getString("schedule"));
                     m.put("rx", rs.getBoolean("prescription_required"));
                     m.put("tax", rs.getObject("tax_category_id", UUID.class));
-                    boolean taxable = "TAXABLE".equals(rs.getString("tax_type"));
+                    // Composition and unregistered stores collect no tax: the whole price is the value of supply.
+                    boolean taxable = chargesGst && "TAXABLE".equals(rs.getString("tax_type"));
                     m.put("gst", taxable ? rs.getBigDecimal("gst_rate") : BigDecimal.ZERO);
                     m.put("cess", taxable ? rs.getBigDecimal("cess_rate") : BigDecimal.ZERO);
                     m.put("soldHere", rs.getBoolean("sold_here"));
@@ -468,12 +472,11 @@ public class SalesInvoiceService {
         return jdbc.query("""
                         SELECT i.*, s.name AS store_name, s.code AS store_code, s.address_line1, s.address_line2, s.city,
                                s.pincode, s.phone, s.drug_license_number, s.state_code AS store_state,
-                               o.legal_name, o.name AS org_name, g.gstin, g.state_code AS gst_state,
+                               s.gst_legal_name, o.legal_name, o.name AS org_name, s.gstin,
                                c.code AS customer_code, up.full_name AS created_name
                         FROM sales_invoices i
                         JOIN stores s ON s.id = i.store_id
                         JOIN organizations o ON o.id = i.organization_id
-                        LEFT JOIN organization_gst_registrations g ON g.id = s.gst_registration_id
                         LEFT JOIN customers c ON c.id = i.customer_id
                         LEFT JOIN user_profiles up ON up.user_id = i.created_by
                         WHERE i.id = :id""",
@@ -484,9 +487,9 @@ public class SalesInvoiceService {
                             .filter(v -> v != null && !v.isBlank()).toList());
                     Seller seller = new Seller(rs.getString("store_name"), rs.getString("store_code"), address,
                             rs.getString("phone"), rs.getString("drug_license_number"),
-                            rs.getString("legal_name") != null ? rs.getString("legal_name") : rs.getString("org_name"),
-                            rs.getString("gstin"),
-                            rs.getString("gst_state") != null ? rs.getString("gst_state") : rs.getString("store_state"));
+                            firstText(rs.getString("gst_legal_name"), rs.getString("legal_name"), rs.getString("org_name")),
+                            "UNREGISTERED".equals(rs.getString("gst_scheme")) ? null : rs.getString("gstin"),
+                            rs.getString("gstin") != null ? rs.getString("gstin").substring(0, 2) : rs.getString("store_state"));
                     LocalDate date = rs.getObject("invoice_date", LocalDate.class);
                     BigDecimal credit = rs.getBigDecimal("credit_amount");
                     BigDecimal received = rs.getBigDecimal("received_amount");
@@ -497,7 +500,8 @@ public class SalesInvoiceService {
                             rs.getObject("store_id", UUID.class), seller, rs.getObject("customer_id", UUID.class),
                             rs.getString("customer_code"), rs.getString("customer_name"),
                             rs.getString("customer_mobile"), rs.getString("customer_gstin"),
-                            rs.getString("place_of_supply"), rs.getString("tax_mode"), rs.getString("pricing_mode"),
+                            rs.getString("place_of_supply"), rs.getString("tax_mode"), rs.getString("gst_scheme"),
+                            rs.getString("pricing_mode"),
                             rs.getBoolean("prescription_confirmed"), rs.getBigDecimal("gross_amount"),
                             rs.getBigDecimal("discount_amount"), rs.getBigDecimal("taxable_amount"),
                             rs.getBigDecimal("cgst_amount"), rs.getBigDecimal("sgst_amount"),
@@ -508,5 +512,14 @@ public class SalesInvoiceService {
                             rs.getString("remarks"), rs.getString("created_name"), printFormat, returnAllowed, lines,
                             payments, taxes, rs.getLong("version"));
                 });
+    }
+
+    private static String firstText(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isBlank()) {
+                return v;
+            }
+        }
+        return null;
     }
 }

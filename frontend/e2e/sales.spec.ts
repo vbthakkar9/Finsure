@@ -17,7 +17,7 @@ async function selectContext(page: Page, name: RegExp) {
 
 test('counter bills by barcode with split payment, takes a return and settles a credit sale', async ({ page }) => {
   const suffix = Date.now().toString(36);
-  await createOwner(page, { email: `e2e-sales-${suffix}@test.finsure.local`, business: `E2E Sales Pharma ${suffix}`, ownerName: 'E2E Sales Owner', storeName: 'Sales Main Store', city: 'Surat' });
+  await createOwner(page, { email: `e2e-sales-${suffix}@test.finsure.local`, business: `E2E Sales Pharma ${suffix}`, ownerName: 'E2E Sales Owner', storeName: 'Sales Main Store', city: 'Surat', gstin: randomGstin('24') });
 
   const me = (await (await page.request.get('/api/v1/auth/me')).json()).data;
   const orgId = me.organizations[0].id as string;

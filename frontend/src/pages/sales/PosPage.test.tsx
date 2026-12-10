@@ -5,7 +5,7 @@ import { renderWithProviders } from '@/test/renderWithProviders';
 import { signedIn } from '@/test/signedIn';
 import { posApi, salesInvoiceApi } from '@/api/sales';
 import { PosPage } from './PosPage';
-import { InvoicePrint } from './SalesInvoicePages';
+import { COMPOSITION_DECLARATION, InvoicePrint } from './SalesInvoicePages';
 import type { PosProduct, SalesInvoice } from '@/types/sales';
 
 vi.mock('@/api/endpoints', async (orig) => {
@@ -90,7 +90,7 @@ describe('InvoicePrint', () => {
     id: 'i', invoiceNo: 'INV/26-27/000009', invoiceDate: '2026-12-03', createdAt: '2026-12-03T10:00:00Z', storeId: 's1',
     seller: { storeName: 'Navrangpura', storeCode: 'ST1', address: 'CG Road, Ahmedabad', phone: null, drugLicenseNo: 'GJ-DL-1', legalName: 'Shree Pharma LLP', gstin: '24ABCDE1234F1Z5', stateCode: '24' },
     customerId: null, customerCode: null, customerName: null, customerMobile: null, customerGstin: null, placeOfSupply: '24',
-    taxMode: 'INTRA', pricingMode: 'TAX_INCLUSIVE', prescriptionConfirmed: false, grossAmount: 90, discountAmount: 0,
+    taxMode: 'INTRA', gstScheme: 'REGULAR', pricingMode: 'TAX_INCLUSIVE', prescriptionConfirmed: false, grossAmount: 90, discountAmount: 0,
     taxableAmount: 85.71, cgstAmount: 2.15, sgstAmount: 2.14, igstAmount: 0, cessAmount: 0, roundOff: 0, netAmount: 90,
     paidAmount: 90, creditAmount: 0, receivedAmount: 0, creditedAmount: 0, returnedAmount: 0, outstanding: 0, remarks: null,
     createdByName: 'Asha', printFormat: 'A4', returnAllowed: false,
@@ -112,5 +112,30 @@ describe('InvoicePrint', () => {
     expect(screen.getByTestId('invoice-print')).toHaveAttribute('data-format', 'THERMAL_58MM');
     expect(screen.queryByText('30049099 / 5%')).not.toBeInTheDocument();
     expect(screen.getByText('5%')).toBeInTheDocument();
+  });
+
+  it('titles the bill by the GST scheme and drops the tax table without GST', () => {
+    const noTax = {
+      ...full, taxableAmount: 90, cgstAmount: 0, sgstAmount: 0,
+      lines: full.lines.map((l) => ({ ...l, gstRate: 0, taxableAmount: 90, cgstAmount: 0, sgstAmount: 0 })),
+      taxSummary: [{ hsnCode: '30049099', gstRate: 0, taxable: 90, cgst: 0, sgst: 0, igst: 0, cess: 0 }],
+    };
+    const { rerender } = renderWithProviders(<InvoicePrint invoice={full} format="A4" />);
+    expect(screen.getByText('TAX INVOICE')).toBeInTheDocument();
+    expect(screen.getByText('Prices include GST. Billed by Asha. Thank you, get well soon.')).toBeInTheDocument();
+
+    rerender(<InvoicePrint invoice={{ ...noTax, gstScheme: 'COMPOSITION' }} format="A4" />);
+    expect(screen.getByText('BILL OF SUPPLY')).toBeInTheDocument();
+    expect(screen.getByText(COMPOSITION_DECLARATION)).toBeInTheDocument();
+    expect(screen.getByText('GSTIN 24ABCDE1234F1Z5')).toBeInTheDocument();
+    expect(screen.queryByText('30049099 / 0%')).not.toBeInTheDocument();
+    expect(screen.queryByText('CGST')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Prices include GST/)).not.toBeInTheDocument();
+
+    rerender(<InvoicePrint invoice={{ ...noTax, gstScheme: 'UNREGISTERED', seller: { ...full.seller, gstin: null } }} format="A4" />);
+    expect(screen.getByText('CASH MEMO')).toBeInTheDocument();
+    expect(screen.queryByText(/GSTIN/)).not.toBeInTheDocument();
+    expect(screen.queryByText(COMPOSITION_DECLARATION)).not.toBeInTheDocument();
+    expect(screen.getByText('₹90.00')).toBeInTheDocument();
   });
 });
