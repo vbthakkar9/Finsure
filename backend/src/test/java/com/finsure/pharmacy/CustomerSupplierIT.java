@@ -102,5 +102,12 @@ class CustomerSupplierIT extends PharmacyTestSupport {
                 .andExpect(status().isForbidden());
         postAs(accountant, owner.orgId(), null, "/api/v1/products", productRequest(owner, "Accountant Product"))
                 .andExpect(status().isForbidden());
+
+        // Only the owner adds suppliers: the org admin can view them but not add them.
+        Cookie admin = orgMemberWithRole(owner, "ORG_ADMIN", "party-admin");
+        getAs(admin, owner.orgId(), null, "/api/v1/suppliers").andExpect(status().isOk());
+        postAs(admin, owner.orgId(), null, "/api/v1/suppliers",
+                Map.of("name", "Admin Supplier", "gstin", gstin("24", randomPan())))
+                .andExpect(status().isForbidden());
     }
 }
