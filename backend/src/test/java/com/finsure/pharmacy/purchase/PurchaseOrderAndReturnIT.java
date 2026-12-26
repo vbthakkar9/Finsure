@@ -59,6 +59,31 @@ class PurchaseOrderAndReturnIT extends PurchaseTestSupport {
     }
 
     @Test
+    void compositionStoreCarriesGstInStockCostButNotInReturns() throws Exception {
+        Owner owner = registerOwner("Composition Purchase Pharma");
+        setGstScheme(owner, "COMPOSITION");
+        UUID supplier = supplier(owner, "Composition Supplier", "24", 0);
+        UUID p = product(owner, "Composition Product");
+
+        // 10 + 2 free at 30 less 10%: taxable 270, GST 5% 13.50, total 283.50. No input tax credit,
+        // so the stock cost is 283.50 / 12 = 23.63 per pack (a regular store's would be 22.50).
+        JsonNode invoice = postedInvoice(owner, invoice(supplier, "CP-1", List.of(invLine(p, "CP1", 10, 2, 30, 10))));
+        assertThat(invoice.get("taxableAmount").decimalValue()).isEqualByComparingTo("270");
+        assertThat(invoice.get("netAmount").decimalValue()).isEqualByComparingTo("284");
+        UUID batch = batchId(owner.storeId(), p, "CP1");
+        assertThat(jdbc.queryForObject("SELECT cost_price FROM stock_batches WHERE id = ?", java.math.BigDecimal.class, batch))
+                .isEqualByComparingTo("23.63");
+
+        // The debit note still charges GST on the taxable value only: 4 × 22.50 = 90 + 4.50 GST -> 95.
+        String lineId = invoice.get("lines").get(0).get("id").asText();
+        JsonNode draft = dataOf(postAs(owner.cookie(), owner.orgId(), owner.storeId(), RETURNS,
+                Map.of("invoiceId", invoice.get("id").asText(), "lines", List.of(Map.of("invoiceLineId", lineId, "quantity", 4))))
+                .andExpect(status().isCreated()));
+        assertThat(draft.get("taxableAmount").decimalValue()).isEqualByComparingTo("90");
+        assertThat(draft.get("netAmount").decimalValue()).isEqualByComparingTo("95");
+    }
+
+    @Test
     void returnsReduceStockInvoiceAndPayable() throws Exception {
         Owner owner = registerOwner("Return Pharma");
         UUID supplier = supplier(owner, "Return Supplier", "24", 0);

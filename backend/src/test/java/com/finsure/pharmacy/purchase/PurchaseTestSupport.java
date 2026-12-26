@@ -21,6 +21,39 @@ public abstract class PurchaseTestSupport extends InventoryTestSupport {
     protected static final String RETURNS = "/api/v1/purchase-returns";
     protected static final String PAYMENTS = "/api/v1/supplier-payments";
 
+    /**
+     * Purchase (and sales) tests run in a REGULAR (GST-registered) store unless they say otherwise,
+     * so the GST paid on purchases is input tax credit and stays out of the stock cost.
+     */
+    @Override
+    protected Owner registerOwner(String businessName) throws Exception {
+        return registerOwner(businessName, true);
+    }
+
+    /** Switches the owner's store to another GST scheme through the stores API. */
+    protected void setGstScheme(Owner owner, String scheme) throws Exception {
+        setGstScheme(owner, scheme, null, null);
+    }
+
+    /** As {@link #setGstScheme(Owner, String)}, also setting the store's GSTIN and legal name when given. */
+    protected void setGstScheme(Owner owner, String scheme, String gstin, String legalName) throws Exception {
+        JsonNode store = dataOf(getAs(owner.cookie(), owner.orgId(), null, "/api/v1/stores/" + owner.storeId())
+                .andExpect(status().isOk()));
+        Map<String, Object> details = new HashMap<>();
+        details.put("name", store.get("name").asText());
+        details.put("stateCode", store.get("stateCode").asText());
+        details.put("gstScheme", scheme);
+        if (gstin != null) {
+            details.put("gstin", gstin);
+            details.put("gstLegalName", legalName);
+        }
+        Map<String, Object> body = new HashMap<>();
+        body.put("store", details);
+        body.put("status", "ACTIVE");
+        body.put("version", store.get("version").asLong());
+        putAs(owner.cookie(), owner.orgId(), null, "/api/v1/stores/" + owner.storeId(), body).andExpect(status().isOk());
+    }
+
     /** A supplier in the given state (owner stores are in Gujarat, 24), with 30 credit days. */
     protected UUID supplier(Owner owner, String name, String stateCode, Object openingBalance) throws Exception {
         Map<String, Object> body = new HashMap<>();

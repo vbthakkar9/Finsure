@@ -53,8 +53,11 @@ Decided with the user:
     supplier's state, or the supplier has no state.
   * The rate is stored on each line, so a later rate change doesn't alter saved invoices.
   * The net amount is rounded to the nearest rupee, and the round-off is stored.
-* **Stock cost** = taxable value ÷ (quantity + free). GST paid is input credit, not cost. Free goods
-  lower the cost per pack.
+* **Stock cost** depends on the store's GST scheme. Free goods lower the cost per pack in both cases.
+  * REGULAR store: taxable value ÷ (quantity + free). GST paid is input tax credit, not cost.
+  * COMPOSITION or UNREGISTERED store (added 2026-12-26): line total including GST and cess
+    ÷ (quantity + free). The store can't claim that GST back, so it is part of the cost (AS-2).
+    Only invoices posted after this change use the new rule; older batches keep their cost.
 * **Change to Phase 5:** buying a batch number again at a different rate now merges the batch cost
   (weighted average of what's left and what arrives) instead of refusing. Expiry and MRP must still
   match (`BATCH_MISMATCH`). Each movement records the cost it arrived at.
@@ -183,7 +186,9 @@ carry `returnAllowed`, and each line has `returnableQuantity`.
 * **Returns:**
   * Only from posted invoices of the same store, within `purchase.return_window_days` of receipt.
   * At most quantity + free − already returned, and the stock must still be there.
-  * Returned goods are valued at the line's cost per pack, plus the line's GST, rounded to the rupee.
+  * Returned goods are valued at the line's taxable value per pack (taxable ÷ (quantity + free)),
+    plus the line's GST, rounded to the rupee. This is not the stock cost, because for composition
+    and unregistered stores the cost already includes GST.
   * A posted return reduces stock, the invoice's outstanding amount and the payable.
 * **Payments:**
   * The date can't be in the future, and a reference is required unless the payment is cash.

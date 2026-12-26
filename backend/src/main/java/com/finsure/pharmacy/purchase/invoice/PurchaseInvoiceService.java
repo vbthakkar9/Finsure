@@ -369,6 +369,7 @@ public class PurchaseInvoiceService {
         }
         String taxMode = support.taxMode(ctx, supplier.stateCode());
         boolean intra = "INTRA".equals(taxMode);
+        boolean itcEligible = support.claimsInputTaxCredit(ctx);
         boolean freeEnabled = configurationService.getBoolean("purchase.free_quantity_enabled",
                 ConfigChain.of(ctx.organizationLevel()));
         boolean cessEnabled = configurationService.getBoolean("gst.cess_enabled", ConfigChain.of(ctx.organizationLevel()));
@@ -442,7 +443,7 @@ public class PurchaseInvoiceService {
             BigDecimal discount = l.discountPercent() == null ? BigDecimal.ZERO : l.discountPercent();
             BigDecimal cessRate = cessEnabled ? (BigDecimal) p.get("cess") : BigDecimal.ZERO;
             LineAmounts amounts = PurchaseMath.line(l.quantity(), free, l.rate(), discount, (BigDecimal) p.get("gst"),
-                    cessRate, intra);
+                    cessRate, intra, itcEligible);
             lines.add(new PreparedLine(l, free, discount, selling, (String) p.get("hsn"), (UUID) p.get("tax"),
                     (BigDecimal) p.get("gst"), cessRate, amounts));
         }

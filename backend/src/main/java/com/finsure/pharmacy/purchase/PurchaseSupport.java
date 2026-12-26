@@ -79,6 +79,16 @@ public class PurchaseSupport {
         return "INTER";
     }
 
+    /**
+     * Whether the store can claim the GST it pays on purchases as input tax credit: only REGULAR stores.
+     * COMPOSITION and UNREGISTERED stores carry that GST in the stock cost.
+     */
+    public boolean claimsInputTaxCredit(AuthorizedContext storeCtx) {
+        String scheme = jdbc.query("SELECT gst_scheme FROM stores WHERE id = :id", Map.of("id", storeCtx.storeId()),
+                rs -> rs.next() ? rs.getString("gst_scheme") : "REGULAR");
+        return "REGULAR".equals(scheme);
+    }
+
     /** Writes one supplier ledger entry (credit increases the payable, debit reduces it). */
     public void ledger(AuthorizedContext ctx, UUID storeId, UUID supplierId, LocalDate date, String entryType,
                        BigDecimal debit, BigDecimal credit, String referenceType, UUID referenceId, String referenceNo,

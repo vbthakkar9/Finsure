@@ -8,8 +8,10 @@ import java.util.List;
  * Purchase amounts, line by line (gst.tax_calculation = LINE_LEVEL):
  * gross = quantity × rate; discount = gross × discount %; taxable = gross − discount;
  * intra-state CGST = SGST = taxable × rate / 2, inter-state IGST = taxable × rate; cess on taxable.
- * Free quantity carries no value, so the stock cost per pack is taxable / (quantity + free).
- * GST paid is input tax credit and is not part of the stock cost.
+ * Free quantity carries no value, so the stock cost per pack is spread over quantity + free.
+ * A REGULAR store claims the GST paid as input tax credit, so its stock cost is taxable / packs.
+ * COMPOSITION and UNREGISTERED stores can't claim it: the GST and cess paid are part of the cost
+ * (AS-2), so their stock cost is line total / packs.
  */
 public final class PurchaseMath {
 
@@ -29,16 +31,19 @@ public final class PurchaseMath {
     }
 
     public static LineAmounts line(BigDecimal qty, BigDecimal free, BigDecimal rate, BigDecimal discountPercent,
-                                   BigDecimal gstRate, BigDecimal cessRate, boolean intra) {
+                                   BigDecimal gstRate, BigDecimal cessRate, boolean intra, boolean itcEligible) {
         BigDecimal gross = money(qty.multiply(rate));
         BigDecimal discount = money(gross.multiply(discountPercent).divide(HUNDRED, 6, RoundingMode.HALF_UP));
         BigDecimal taxable = gross.subtract(discount);
-        return taxed(taxable, gross, discount, gstRate, cessRate, intra, qty.add(free));
+        return taxed(taxable, gross, discount, gstRate, cessRate, intra, qty.add(free), itcEligible);
     }
 
-    /** Amounts of goods valued at a known taxable amount (a purchase return line). */
+    /**
+     * Amounts of goods valued at a known taxable amount (a purchase return line).
+     * itcEligible: the GST paid is input tax credit and stays out of the stock cost.
+     */
     public static LineAmounts taxed(BigDecimal taxable, BigDecimal gross, BigDecimal discount, BigDecimal gstRate,
-                                    BigDecimal cessRate, boolean intra, BigDecimal packs) {
+                                    BigDecimal cessRate, boolean intra, BigDecimal packs, boolean itcEligible) {
         BigDecimal cgst = BigDecimal.ZERO.setScale(2);
         BigDecimal sgst = cgst;
         BigDecimal igst = cgst;
@@ -50,7 +55,8 @@ public final class PurchaseMath {
         }
         BigDecimal cess = money(taxable.multiply(cessRate).divide(HUNDRED, 6, RoundingMode.HALF_UP));
         BigDecimal total = taxable.add(cgst).add(sgst).add(igst).add(cess);
-        BigDecimal cost = packs.signum() > 0 ? taxable.divide(packs, 2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+        BigDecimal costBasis = itcEligible ? taxable : total;
+        BigDecimal cost = packs.signum() > 0 ? costBasis.divide(packs, 2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
         return new LineAmounts(gross, discount, taxable, cgst, sgst, igst, cess, total, cost);
     }
 

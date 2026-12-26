@@ -290,7 +290,8 @@ public class PurchaseReturnService {
                 throw BusinessException.badRequest("DUPLICATE_LINE", f + "invoiceLineId", "This invoice line is listed twice");
             }
             Map<String, Object> l = jdbc.query("""
-                            SELECT l.product_id, l.batch_id, l.quantity, l.free_quantity, l.returned_quantity, l.cost_price,
+                            SELECT l.product_id, l.batch_id, l.quantity, l.free_quantity, l.returned_quantity,
+                                   round(l.taxable_amount / (l.quantity + l.free_quantity), 2) AS taxable_rate,
                                    l.gst_rate, l.cess_rate, p.allow_loose_sale
                             FROM purchase_invoice_lines l JOIN products p ON p.id = l.product_id
                             WHERE l.id = :id AND l.invoice_id = :invoiceId""" + (lock ? " FOR UPDATE OF l" : ""),
@@ -303,7 +304,9 @@ public class PurchaseReturnService {
                         m.put("batch", rs.getObject("batch_id", UUID.class));
                         m.put("returnable", rs.getBigDecimal("quantity").add(rs.getBigDecimal("free_quantity"))
                                 .subtract(rs.getBigDecimal("returned_quantity")));
-                        m.put("cost", rs.getBigDecimal("cost_price"));
+                        // Taxable value per pack (free goods included). Not cost_price: for stores without
+                        // input tax credit the cost carries the GST paid, which the debit note charges again.
+                        m.put("cost", rs.getBigDecimal("taxable_rate"));
                         m.put("gst", rs.getBigDecimal("gst_rate"));
                         m.put("cess", rs.getBigDecimal("cess_rate"));
                         m.put("loose", rs.getBoolean("allow_loose_sale"));
@@ -324,7 +327,7 @@ public class PurchaseReturnService {
             BigDecimal rate = (BigDecimal) l.get("cost");
             BigDecimal taxable = PurchaseMath.money(r.quantity().multiply(rate));
             LineAmounts amounts = PurchaseMath.taxed(taxable, taxable, BigDecimal.ZERO.setScale(2),
-                    (BigDecimal) l.get("gst"), (BigDecimal) l.get("cess"), intra, r.quantity());
+                    (BigDecimal) l.get("gst"), (BigDecimal) l.get("cess"), intra, r.quantity(), true);
             out.add(new Computed(r.invoiceLineId(), (UUID) l.get("product"), (UUID) l.get("batch"), r.quantity(), rate,
                     amounts));
         }
