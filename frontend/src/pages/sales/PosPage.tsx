@@ -22,6 +22,7 @@ import {
   validateSale, type CartLine, type TenderRow,
 } from '@/features/sales/posCart';
 import { formatDate, formatMoney } from '@/utils/format';
+import { randomUuid } from '@/utils/uuid';
 import type { Customer } from '@/types/api';
 import type { PosProduct, SalesInvoice, Tender } from '@/types/sales';
 
@@ -55,7 +56,7 @@ function Counter() {
   const [walkInName, setWalkInName] = useState('');
   const [walkInMobile, setWalkInMobile] = useState('');
   const [rxConfirmed, setRxConfirmed] = useState(false);
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [requestId, setRequestId] = useState(() => randomUuid());
   const [done, setDone] = useState<SalesInvoice | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -82,7 +83,7 @@ function Counter() {
   const reset = useCallback(() => {
     targetRef.current = {};
     setLines([]); setProducts({}); setTenders([newTender('CASH')]); setCashReceived(''); setCustomer(null);
-    setWalkInName(''); setWalkInMobile(''); setRxConfirmed(false); setRequestId(crypto.randomUUID()); setProblems([]);
+    setWalkInName(''); setWalkInMobile(''); setRxConfirmed(false); setRequestId(randomUuid()); setProblems([]);
     setDone(null);
     setTimeout(() => searchRef.current?.focus(), 0);
   }, []);
