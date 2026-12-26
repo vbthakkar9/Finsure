@@ -127,7 +127,7 @@ export function SupplierDialog({ supplier, onClose }: { supplier: Supplier | nul
               <Grid size={{ xs: 12, sm: 6 }}><FormTextField control={control} name="name" label="Name" required fullWidth /></Grid>
               <Grid size={{ xs: 12, sm: 3 }}><FormTextField control={control} name="contactPerson" label="Contact person" fullWidth /></Grid>
               <Grid size={{ xs: 12, sm: 3 }}><FormTextField control={control} name="code" label="Code" fullWidth helperText={supplier ? undefined : 'Automatic if empty'} /></Grid>
-              <PartyFormFields control={control} />
+              <PartyFormFields control={control} gstinRequired />
               <Grid size={{ xs: 12, sm: 4 }}><FormTextField control={control} name="phone" label="Phone" fullWidth /></Grid>
               <Grid size={{ xs: 12, sm: 4 }}><FormTextField control={control} name="pan" label="PAN" fullWidth helperText="Taken from the GSTIN if empty" /></Grid>
               <Grid size={{ xs: 12, sm: 4 }}><FormTextField control={control} name="creditDays" label="Credit days" fullWidth inputMode="numeric" helperText={supplier ? undefined : 'Default from settings if empty'} /></Grid>

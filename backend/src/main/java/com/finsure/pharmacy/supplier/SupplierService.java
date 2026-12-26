@@ -120,6 +120,9 @@ public class SupplierService {
 
     private void apply(AuthorizedContext ctx, Supplier s, SupplierRequest r) {
         String gstin = PartyRules.gstin(r.gstin());
+        if (gstin == null) {
+            throw BusinessException.badRequest("GSTIN_REQUIRED", "gstin", "Enter the supplier's GSTIN");
+        }
         String pan = IndianTaxIds.normalize(text(r.pan()));
         if (pan != null && !IndianTaxIds.isValidPan(pan)) {
             throw BusinessException.badRequest("INVALID_PAN", "pan", "Invalid PAN " + pan);

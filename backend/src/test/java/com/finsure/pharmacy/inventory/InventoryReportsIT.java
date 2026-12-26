@@ -51,7 +51,8 @@ class InventoryReportsIT extends InventoryTestSupport {
                 .andExpect(jsonPath("$.data.items[0].expiredQuantity", is(6.0)));
 
         // Supplier filter
-        UUID supplier = UUID.fromString(dataOf(doPost(owner, "/api/v1/suppliers", Map.of("name", "Expiry Distributors"))
+        UUID supplier = UUID.fromString(dataOf(doPost(owner, "/api/v1/suppliers", Map.of("name", "Expiry Distributors",
+                        "gstin", gstin("24", randomPan())))
                 .andExpect(status().isCreated())).get("id").asText());
         Map<String, Object> line = newBatch(p, "SUP1", today.plusDays(15), 1, 10);
         line.put("supplierId", supplier);

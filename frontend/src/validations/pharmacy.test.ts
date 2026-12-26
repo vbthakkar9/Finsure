@@ -66,5 +66,6 @@ describe('party schemas', () => {
     const supplier = { ...party, contactPerson: '', phone: '', gstin: '24AAPFU0939F1Z1' };
     expect(supplierSchema.safeParse({ ...supplier, pan: 'AAPFU0939F' }).success).toBe(true);
     expect(issues(supplierSchema.safeParse({ ...supplier, pan: 'ABCDE1234F' }))).toEqual(['pan']);
+    expect(issues(supplierSchema.safeParse({ ...supplier, gstin: '', pan: '' }))).toEqual(['gstin']);
   });
 });

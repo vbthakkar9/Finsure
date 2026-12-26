@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isValidBarcode } from '@/utils/barcode';
+import { isValidGstin } from '@/utils/gstin';
 import { gstinField } from './schemas';
 
 /** Pharmacy master data forms. The server applies the same rules again. */
@@ -185,6 +186,8 @@ export type CustomerForm = z.infer<typeof customerSchema>;
 export const supplierSchema = z
   .object({
     ...partyFields,
+    gstin: z.string().trim().toUpperCase().min(1, "Enter the supplier's GSTIN")
+      .refine((v) => v === '' || isValidGstin(v), 'Enter a valid 15-character GSTIN'),
     contactPerson: optionalText(150),
     phone: optionalText(20),
     pan: z.string().trim().toUpperCase().regex(/^$|^[A-Z]{5}[0-9]{4}[A-Z]$/, 'Enter a valid PAN').optional(),

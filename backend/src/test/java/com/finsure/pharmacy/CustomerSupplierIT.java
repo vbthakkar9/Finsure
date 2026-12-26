@@ -72,6 +72,8 @@ class CustomerSupplierIT extends PharmacyTestSupport {
 
         doPost(owner, "/api/v1/suppliers", Map.of("name", "Other", "gstin", gstin("27", randomPan()), "pan", pan))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code", is("PAN_GSTIN_MISMATCH")));
+        doPost(owner, "/api/v1/suppliers", Map.of("name", "No GSTIN"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code", is("GSTIN_REQUIRED")));
         doPost(owner, "/api/v1/suppliers", Map.of("name", "Same GSTIN", "gstin", gstin))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code", is("DUPLICATE_GSTIN")));
         doGet(owner, "/api/v1/suppliers?q=mehul").andExpect(jsonPath("$.data.totalItems", is(1)));
