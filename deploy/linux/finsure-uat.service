@@ -1,0 +1,31 @@
+# /etc/systemd/system/finsure.service on the UAT server (Ubuntu + Apache + Prisma Postgres).
+# Install:  sudo cp ~/Finsure/deploy/linux/finsure-uat.service /etc/systemd/system/finsure.service
+#
+# No environment file: settings come from application-uat.properties (in the JAR) and the secrets
+# from /etc/finsure/finsure.properties (on the server only). JVM sized for 1-2 GB instances.
+[Unit]
+Description=Finsure healthcare ERP (Spring Boot) - UAT
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=finsure
+Group=finsure
+WorkingDirectory=/opt/finsure
+ExecStart=/usr/bin/java -Xms256m -Xmx512m -XX:+UseSerialGC -Duser.timezone=UTC -jar /opt/finsure/finsure.jar --spring.profiles.active=prod,uat
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=45
+LimitNOFILE=65536
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/finsure/logs /opt/finsure/data
+
+[Install]
+WantedBy=multi-user.target
